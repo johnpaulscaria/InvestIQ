@@ -150,7 +150,7 @@ export default function IntradayStrategy() {
         <h4>Maximum 2 trade ideas</h4>
         {(historyScan.recommendations ?? []).map((item: any) => <div className="history-result-row" key={item.symbol+item.slot}><strong>{item.slot} · {item.symbol} · {item.horizon}</strong><span>{item.action}</span><span>{item.pattern}</span><small>Reference {item.entryTrigger ? rupees(item.entryTrigger) : 'Unavailable'} · Stop {item.stopLoss ? rupees(item.stopLoss) : 'Unavailable'} · T1 {item.target1 ? rupees(item.target1) : '—'} · T2 {item.target2 ? rupees(item.target2) : '—'} · Qty {item.quantity}</small><small>Quote age: {item.quoteAgeMinutes === null ? 'unknown' : Number(item.quoteAgeMinutes).toFixed(1)+' min'} · {item.stopBasis}</small></div>)}
         <p className="intraday-hint">These are rule-based research ranks, not probabilities or guaranteed trades. If quote timestamps are stale, candles are missing, or the signal is weak, the action must remain WAIT. Verify the price on Groww before any decision.</p>
-      </div>
+      </div>}
     </div>
     <div className="intraday-rules">
       <div><small>Trading pool</small><strong>₹10,000 starting</strong></div>
