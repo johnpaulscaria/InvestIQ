@@ -148,7 +148,19 @@ export default function IntradayStrategy() {
         <h4>1-minute entry refinement · top 5</h4>
         {(historyScan.oneMinuteTop ?? []).map((item: any) => <div className="history-result-row" key={'m'+item.symbol}><strong>{item.symbol}</strong><span>{item.bars} candles</span><span>{item.analysis?.pattern ?? item.error ?? 'No 1-minute pattern'}</span><small>VWAP {item.analysis?.vwap ? rupees(item.analysis.vwap) : 'Unavailable'} · Volume {Number(item.analysis?.volumeRatio ?? 0).toFixed(2)}× average · Score {item.analysis?.score ?? 0}/100</small></div>)}
         <h4>Maximum 2 trade ideas</h4>
-        {(historyScan.recommendations ?? []).map((item: any) => <div className="history-result-row" key={item.symbol+item.slot}><strong>{item.slot} · {item.symbol} · {item.horizon}</strong><span>{item.action}</span><span>{item.pattern}</span><small>Reference {item.entryTrigger ? rupees(item.entryTrigger) : 'Unavailable'} · Stop {item.stopLoss ? rupees(item.stopLoss) : 'Unavailable'} · T1 {item.target1 ? rupees(item.target1) : '—'} · T2 {item.target2 ? rupees(item.target2) : '—'} · Qty {item.quantity}</small><small>Quote age: {item.quoteAgeMinutes === null ? 'unknown' : Number(item.quoteAgeMinutes).toFixed(1)+' min'} · {item.stopBasis}</small></div>)}
+        {(historyScan.recommendations ?? []).map((item: any) => <div className="history-result-row trade-level-card" key={item.symbol+item.slot}>
+          <strong>{item.slot} · {item.symbol} · {item.horizon}</strong><span>{item.action}</span><span>{item.pattern}</span>
+          <div className="trade-level-grid">
+            <div><small>BUY PRICE · trigger above</small><strong>{item.entryTrigger ? rupees(item.entryTrigger) : 'NOT AVAILABLE'}</strong></div>
+            <div><small>SELL PRICE · book profit T1</small><strong>{item.target1 ? rupees(item.target1) : 'NOT AVAILABLE'}</strong></div>
+            <div><small>SELL PRICE · book profit T2</small><strong>{item.target2 ? rupees(item.target2) : 'NOT AVAILABLE'}</strong></div>
+            <div><small>STOP-LOSS · exit if wrong</small><strong>{item.stopLoss ? rupees(item.stopLoss) : 'NOT AVAILABLE'}</strong></div>
+            <div><small>QUANTITY</small><strong>{item.quantity ?? 0} shares</strong></div>
+            <div><small>ESTIMATED RISK</small><strong>{item.estimatedRisk ? rupees(item.estimatedRisk) : '—'}</strong></div>
+          </div>
+          <small>Quote age: {item.quoteAgeMinutes === null ? 'unknown' : Number(item.quoteAgeMinutes).toFixed(1)+' min'} · {item.stopBasis}</small>
+          <small>For a BUY trade: enter only after price crosses the BUY trigger and the signal is confirmed. SELL/exit at T1 or T2, or exit at stop-loss. If status is WAIT, do not place the trade.</small>
+        </div>)}
         <p className="intraday-hint">These are rule-based research ranks, not probabilities or guaranteed trades. If quote timestamps are stale, candles are missing, or the signal is weak, the action must remain WAIT. Verify the price on Groww before any decision.</p>
       </div>}
     </div>
@@ -170,16 +182,16 @@ export default function IntradayStrategy() {
         <div className="selected-quote"><div><small>Moneycontrol price · {selectedQuote ? (quoteFresh ? 'LIVE CHECK' : selectedQuote.status) : estimatePrice ? 'ESTIMATE ONLY' : 'UNAVAILABLE'}</small><strong>{selectedQuote ? rupees(selectedQuote.price) : estimatePrice ? `${rupees(estimatePrice)} · previous close estimate` : 'No price available'}</strong><small>{selectedQuote?.updatedAt ? `Updated ${selectedQuote.updatedAt}` : 'No verified timestamp'}</small></div><a href="https://groww.in/stocks" target="_blank" rel="noreferrer">Check Groww</a></div>
         <label>Groww current price (₹) · enter to compare<input type="number" min="0" step="0.05" value={growwPrice} onChange={e=>setGrowwPrice(e.target.value)} placeholder="Type price shown in Groww"/></label>
         {priceDifference !== null && <p className="intraday-hint">Moneycontrol vs Groww: {priceDifference >= 0 ? '+' : ''}{rupees(priceDifference)} ({(priceDifference / comparison * 100).toFixed(2)}%). Check timestamps and exchange before using either price.</p>}
-        <label>Trade entry price (₹)<input type="number" min="0" step="0.05" value={entry} onChange={e=>setEntry(e.target.value)} placeholder="Enter verified Groww price"/></label>
-        <label>Stop-loss price (₹)<input type="number" min="0" step="0.05" value={stop} onChange={e=>setStop(e.target.value)} placeholder="Enter chart-based stop"/></label>
+        <label>BUY PRICE · entry price (₹)<input type="number" min="0" step="0.05" value={entry} onChange={e=>setEntry(e.target.value)} placeholder="Enter verified Groww price"/></label>
+        <label>STOP-LOSS · exit price (₹)<input type="number" min="0" step="0.05" value={stop} onChange={e=>setStop(e.target.value)} placeholder="Enter chart-based stop"/></label>
         <div className="intraday-results">
           <div><small>Slot allocation cap</small><strong>{rupees(plan.allocation)}</strong></div>
           <div><small>Risk allowance</small><strong>{rupees(plan.riskBudget)}</strong></div>
           <div><small>Maximum quantity</small><strong>{plan.valid ? plan.shares : '—'} shares</strong></div>
           <div><small>Estimated position value</small><strong>{plan.valid ? rupees(plan.shares * plan.e) : '—'}</strong></div>
           <div><small>Estimated risk before costs</small><strong className="risk-text">{plan.valid ? rupees(plan.risk) : '—'}</strong></div>
-          <div><small>Target 1 · 1.5R</small><strong className="reward-text">{plan.valid ? rupees(plan.target1) : '—'}</strong></div>
-          <div><small>Target 2 · 2R</small><strong className="reward-text">{plan.valid ? rupees(plan.target2) : '—'}</strong></div>
+          <div><small>SELL / BOOK PROFIT · Target 1 (1.5R)</small><strong className="reward-text">{plan.valid ? rupees(plan.target1) : '—'}</strong></div>
+          <div><small>SELL / BOOK PROFIT · Target 2 (2R)</small><strong className="reward-text">{plan.valid ? rupees(plan.target2) : '—'}</strong></div>
         </div>
         {!plan.valid && <p className="intraday-hint">Enter an entry and a valid stop on the correct side of entry to calculate quantity and targets.</p>}
         {plan.valid && plan.shares === 0 && <p className="intraday-warning">No position fits this risk limit. Skip the trade or wait for a tighter, technically valid stop. Never widen the stop just to force a trade.</p>}
