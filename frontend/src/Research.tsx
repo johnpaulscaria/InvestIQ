@@ -29,13 +29,13 @@ const rsiValue = (xs: number[]) => {
 };
 function analyse(symbol: string, candles: Candle[]): Analysis | null {
   if (candles.length < 60) return null;
-  const closes = candles.map(c => c.close), latest = candles[candles.length - 1], previous = candles.at(-2) ?? null;
+  const closes = candles.map(c => c.close), latest = candles[candles.length - 1], previous = candles[candles.length - 2] ?? null;
   const sma20 = average(closes.slice(-20)), sma50 = average(closes.slice(-50)), sma200 = closes.length >= 200 ? average(closes.slice(-200)) : 0;
   const rsi = rsiValue(closes);
   const fast = ema(closes, 12), slow = ema(closes, 26);
   const macdSeries = closes.map((_, i) => fast[i] !== null && slow[i] !== null ? (fast[i] as number) - (slow[i] as number) : 0);
   const signalSeries = ema(macdSeries, 9);
-  const macd = macdSeries.at(-1) ?? 0, signal = signalSeries.at(-1) ?? 0;
+  const macd = macdSeries[macdSeries.length - 1] ?? 0, signal = signalSeries[signalSeries.length - 1] ?? 0;
   const avgVolume20 = average(candles.slice(-21, -1).map(c => c.volume));
   const scoreParts = [
     latest.close > sma20 && sma20 > sma50,
@@ -51,7 +51,7 @@ function analyse(symbol: string, candles: Candle[]): Analysis | null {
   reasons.push('RSI ' + rsi.toFixed(0) + (rsi > 70 ? ' — overheated' : rsi < 40 ? ' — weak momentum' : ' — momentum check'));
   reasons.push(macd > signal ? 'MACD is above its signal line' : 'MACD is below its signal line');
   if (avgVolume20 > 0) reasons.push(latest.volume > avgVolume20 * 1.25 ? 'Volume is above its 20-day average' : 'No strong volume expansion');
-  const p = candles.at(-2), p2 = candles.at(-3);
+  const p = candles.at(-2), p2 = candles[candles.length - 3];
   let pattern = 'No clear candle pattern';
   if (p && p2 && latest.close > latest.open && p.close < p.open && latest.close > p.open && latest.open < p.close) pattern = 'Bullish engulfing candidate';
   else if (p && p2 && latest.close < latest.open && p.close > p.open && latest.open > p.close && latest.close < p.open) pattern = 'Bearish engulfing candidate';
