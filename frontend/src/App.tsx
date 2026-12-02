@@ -1,7 +1,226 @@
-import { useMemo, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
-import type { Holding } from './types';
+import { useEffect, useMemo, useState } from 'react';
+import type { FormEvent } from 'react';
+import { Activity, ArrowUpRight, Eye, EyeOff, LogOut, Plus, ShieldCheck, Trash2, Wallet } from 'lucide-react';
+import type { User } from '@supabase/supabase-js';
+import { isSupabaseConfigured, supabase } from './lib/supabase';
 import './styles.css';
-const sample: Holding[] = [{id:'1',symbol:'RELIANCE',name:'Reliance Industries',quantity:4,averagePrice:1280,currentPrice:1298},{id:'2',symbol:'TCS',name:'Tata Consultancy Services',quantity:2,averagePrice:3920,currentPrice:3865},{id:'3',symbol:'INFY',name:'Infosys',quantity:5,averagePrice:1510,currentPrice:1552}];
-const money=(n:number)=>'₹'+n.toLocaleString('en-IN',{maximumFractionDigits:2});
-export default function App(){const [holdings,setHoldings]=useState<Holding[]>(()=>{try{return JSON.parse(localStorage.getItem('investiq-holdings')||'null')||sample}catch{return sample}});const [form,setForm]=useState({symbol:'',name:'',quantity:'',averagePrice:'',currentPrice:''});const [show,setShow]=useState(false);const save=(h:Holding[])=>{setHoldings(h);localStorage.setItem('investiq-holdings',JSON.stringify(h))};const invested=useMemo(()=>holdings.reduce((s,h)=>s+h.quantity*h.averagePrice,0),[holdings]);const value=useMemo(()=>holdings.reduce((s,h)=>s+h.quantity*h.currentPrice,0),[holdings]);const pnl=value-invested;const add=()=>{if(!form.symbol||!form.name||Number(form.quantity)<=0||Number(form.averagePrice)<=0||Number(form.currentPrice)<=0)return;save([...holdings,{id:crypto.randomUUID(),symbol:form.symbol.toUpperCase(),name:form.name,quantity:+form.quantity,averagePrice:+form.averagePrice,currentPrice:+form.currentPrice}]);setShow(false);setForm({symbol:'',name:'',quantity:'',averagePrice:'',currentPrice:''})};return <main><header><div className="logo">Invest<span>IQ</span></div><small>INDIA · PERSONAL INVESTMENT DESK</small></header><section className="intro"><div><p className="eyebrow">MILESTONE 1 · MANUAL PORTFOLIO</p><h1>Your investment desk</h1><p className="muted">Track your holdings and review your portfolio in one place.</p></div><button onClick={()=>setShow(!show)}><Plus size={16}/> Add holding</button></section><div className="warning">Demo mode: sample holdings and entered reference prices only. No live market data or broker is connected.</div><section className="metrics"><article><small>Portfolio value</small><strong>{money(value)}</strong></article><article><small>Invested amount</small><strong>{money(invested)}</strong></article><article><small>Unrealised P&amp;L</small><strong className={pnl>=0?'positive':'negative'}>{money(pnl)} ({invested?(pnl/invested*100).toFixed(2):'0.00'}%)</strong></article><article><small>Holdings</small><strong>{holdings.length}</strong></article></section>{show&&<section className="panel form"><h2>Add a holding</h2><div className="fields">{(['symbol','name','quantity','averagePrice','currentPrice'] as const).map(k=><label key={k}>{({symbol:'NSE symbol',name:'Company name',quantity:'Quantity',averagePrice:'Average buy price (₹)',currentPrice:'Current/reference price (₹)'} as any)[k]}<input placeholder={k} type={k==='quantity'||k==='averagePrice'||k==='currentPrice'?'number':'text'} value={form[k]} onChange={e=>setForm({...form,[k]:e.target.value})}/></label>)}</div><button onClick={add}>Save holding</button></section>}<section className="panel"><div className="panelhead"><div><h2>Your holdings</h2><small>Manually maintained positions</small></div><button className="secondary" onClick={()=>save([])}>Clear sample</button></div><div className="tablewrap"><table><thead><tr><th>Company</th><th>Symbol</th><th>Qty</th><th>Avg. cost</th><th>Reference price</th><th>Invested</th><th>P&amp;L</th><th></th></tr></thead><tbody>{holdings.map(h=>{const gain=(h.currentPrice-h.averagePrice)*h.quantity;return <tr key={h.id}><td>{h.name}</td><td>{h.symbol}.NS</td><td>{h.quantity}</td><td>{money(h.averagePrice)}</td><td>{money(h.currentPrice)}</td><td>{money(h.quantity*h.averagePrice)}</td><td className={gain>=0?'positive':'negative'}>{money(gain)}</td><td><button className="delete" onClick={()=>save(holdings.filter(x=>x.id!==h.id))}><Trash2 size={15}/></button></td></tr>})}</tbody></table>{!holdings.length&&<p className="muted">No holdings yet. Add your first position.</p>}</div></section><footer>InvestIQ · Not investment advice · Demo prices are not live data</footer></main>}
+
+type Portfolio = { id: string; name: string };
+type Holding = {
+  id: string; portfolio_id: string; symbol: string; company_name: string;
+  exchange: 'NSE' | 'BSE'; quantity: number; average_buy_price: number;
+  reference_price: number | null; notes: string | null;
+};
+type WatchItem = { id: string; symbol: string; exchange: 'NSE' | 'BSE' };
+type HoldingForm = {
+  symbol: string; company_name: string; exchange: 'NSE' | 'BSE';
+  quantity: string; average_buy_price: string; reference_price: string;
+};
+const emptyHolding: HoldingForm = { symbol: '', company_name: '', exchange: 'NSE', quantity: '', average_buy_price: '', reference_price: '' };
+const money = (value: number) => '₹' + value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const errorText = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong. Please try again.';
+
+export default function App() {
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [portfolio, setPortfolio] = useState<Portfolio | null>(null);
+  const [holdings, setHoldings] = useState<Holding[]>([]);
+  const [watchlist, setWatchlist] = useState<WatchItem[]>([]);
+  const [workspaceBusy, setWorkspaceBusy] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const [showHoldingForm, setShowHoldingForm] = useState(false);
+  const [holdingForm, setHoldingForm] = useState<HoldingForm>(emptyHolding);
+  const [watchSymbol, setWatchSymbol] = useState('');
+  const [watchExchange, setWatchExchange] = useState<'NSE' | 'BSE'>('NSE');
+
+  useEffect(() => {
+    if (!supabase) { setAuthReady(true); return; }
+    supabase.auth.getSession().then(({ data }) => { setUser(data.session?.user ?? null); setAuthReady(true); });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => setUser(session?.user ?? null));
+    return () => subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!user || !supabase) { setPortfolio(null); setHoldings([]); setWatchlist([]); return; }
+    let cancelled = false;
+    const load = async () => {
+      setWorkspaceBusy(true); setActionError('');
+      try {
+        const profile = await supabase.from('profiles').upsert({
+          id: user.id, display_name: user.user_metadata?.full_name ?? user.email?.split('@')[0] ?? null
+        }, { onConflict: 'id' });
+        if (profile.error) throw profile.error;
+        let { data: portfolios, error } = await supabase.from('portfolios').select('id,name').order('created_at', { ascending: true }).limit(1);
+        if (error) throw error;
+        if (!portfolios?.length) {
+          const created = await supabase.from('portfolios').insert({ user_id: user.id, name: 'My Portfolio', base_currency: 'INR' }).select('id,name').single();
+          if (created.error) throw created.error;
+          portfolios = [created.data];
+        }
+        const current = portfolios[0] as Portfolio;
+        const [holdingResult, watchResult] = await Promise.all([
+          supabase.from('holdings').select('*').eq('portfolio_id', current.id).order('created_at', { ascending: false }),
+          supabase.from('watchlist_items').select('id,symbol,exchange').order('created_at', { ascending: false })
+        ]);
+        if (holdingResult.error) throw holdingResult.error;
+        if (watchResult.error) throw watchResult.error;
+        if (!cancelled) { setPortfolio(current); setHoldings((holdingResult.data ?? []) as Holding[]); setWatchlist((watchResult.data ?? []) as WatchItem[]); }
+      } catch (error) { if (!cancelled) setActionError(errorText(error)); }
+      finally { if (!cancelled) setWorkspaceBusy(false); }
+    };
+    void load();
+    return () => { cancelled = true; };
+  }, [user]);
+
+  const invested = useMemo(() => holdings.reduce((sum, item) => sum + Number(item.quantity) * Number(item.average_buy_price), 0), [holdings]);
+  const referenceValue = useMemo(() => holdings.reduce((sum, item) => sum + Number(item.quantity) * Number(item.reference_price ?? item.average_buy_price), 0), [holdings]);
+  const profitLoss = referenceValue - invested;
+  const hasReferencePrices = holdings.some(item => item.reference_price !== null);
+
+  async function submitAuth(event: FormEvent) {
+    event.preventDefault(); if (!supabase) return;
+    setAuthBusy(true); setAuthError(''); setNotice('');
+    try {
+      if (authMode === 'signup') {
+        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { data: { full_name: fullName.trim() } } });
+        if (error) throw error;
+        if (!data.session) setNotice('Account created. Check your email for the verification link, then sign in.');
+        else setNotice('Account created successfully.');
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        if (error) throw error;
+      }
+    } catch (error) { setAuthError(errorText(error)); }
+    finally { setAuthBusy(false); }
+  }
+
+  async function resetPassword() {
+    if (!supabase || !email.trim()) { setAuthError('Enter your email address first.'); return; }
+    setAuthBusy(true); setAuthError(''); setNotice('');
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin });
+    if (error) setAuthError(error.message);
+    else setNotice('If an account exists for that email, a password reset link has been sent.');
+    setAuthBusy(false);
+  }
+
+  async function signOut() {
+    if (!supabase) return;
+    const { error } = await supabase.auth.signOut();
+    if (error) setActionError(error.message);
+  }
+
+  async function addHolding(event: FormEvent) {
+    event.preventDefault(); if (!supabase || !user || !portfolio) return;
+    const quantity = Number(holdingForm.quantity), average = Number(holdingForm.average_buy_price);
+    const reference = holdingForm.reference_price.trim() ? Number(holdingForm.reference_price) : null;
+    if (!holdingForm.symbol.trim() || !holdingForm.company_name.trim() || quantity <= 0 || average <= 0 || (reference !== null && reference < 0)) {
+      setActionError('Enter a valid symbol, company name, quantity and average buy price.'); return;
+    }
+    setActionError('');
+    const { data, error } = await supabase.from('holdings').insert({
+      portfolio_id: portfolio.id, user_id: user.id, symbol: holdingForm.symbol.trim().toUpperCase(),
+      company_name: holdingForm.company_name.trim(), exchange: holdingForm.exchange, quantity,
+      average_buy_price: average, reference_price: reference
+    }).select('*').single();
+    if (error) { setActionError(error.message); return; }
+    setHoldings(current => [data as Holding, ...current]); setHoldingForm(emptyHolding); setShowHoldingForm(false);
+  }
+
+  async function deleteHolding(id: string) {
+    if (!supabase) return;
+    const { error } = await supabase.from('holdings').delete().eq('id', id);
+    if (error) { setActionError(error.message); return; }
+    setHoldings(current => current.filter(item => item.id !== id));
+  }
+
+  async function addWatchItem(event: FormEvent) {
+    event.preventDefault(); if (!supabase || !user || !watchSymbol.trim()) return;
+    const { data, error } = await supabase.from('watchlist_items').insert({ user_id: user.id, symbol: watchSymbol.trim().toUpperCase(), exchange: watchExchange }).select('id,symbol,exchange').single();
+    if (error) { setActionError(error.message); return; }
+    setWatchlist(current => [data as WatchItem, ...current]); setWatchSymbol('');
+  }
+
+  async function deleteWatchItem(id: string) {
+    if (!supabase) return;
+    const { error } = await supabase.from('watchlist_items').delete().eq('id', id);
+    if (error) { setActionError(error.message); return; }
+    setWatchlist(current => current.filter(item => item.id !== id));
+  }
+
+  if (!authReady) return <main className="loading-screen"><div className="logo">Invest<span>IQ</span></div><p>Preparing your investment desk…</p></main>;
+
+  if (!isSupabaseConfigured) return (
+    <main className="auth-shell"><div className="auth-card">
+      <div className="logo">Invest<span>IQ</span></div><div className="icon-orb"><ShieldCheck size={24}/></div>
+      <h1>Secure setup needed</h1><p className="muted">InvestIQ's database is ready. The website still needs its two public connection settings before sign-in can work.</p>
+      <div className="setup-note"><strong>Deployment settings</strong><p>Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to your hosting provider using the values from the InvestIQ Supabase project. Never add a secret or service-role key here.</p></div>
+    </div></main>
+  );
+
+  if (!user) return (
+    <main className="auth-shell"><div className="auth-card">
+      <div className="auth-brand"><div className="logo">Invest<span>IQ</span></div><span className="private-tag"><ShieldCheck size={13}/> Private by account</span></div>
+      <div className="icon-orb"><Wallet size={24}/></div><p className="eyebrow">INDIA · PERSONAL INVESTMENT WORKSPACE</p>
+      <h1>{authMode === 'signin' ? 'Welcome back.' : 'Create your account.'}</h1>
+      <p className="muted">Your portfolio is private. Sign in to access your holdings, watchlist and investment tracking.</p>
+      <div className="auth-tabs">
+        <button className={authMode === 'signin' ? 'tab active' : 'tab'} onClick={() => { setAuthMode('signin'); setAuthError(''); setNotice(''); }}>Sign in</button>
+        <button className={authMode === 'signup' ? 'tab active' : 'tab'} onClick={() => { setAuthMode('signup'); setAuthError(''); setNotice(''); }}>Create account</button>
+      </div>
+      <form className="auth-form" onSubmit={submitAuth}>
+        {authMode === 'signup' && <label>Your name<input autoComplete="name" value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Full name" required/></label>}
+        <label>Email address<input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required/></label>
+        <label>Password<span className="password-field"><input type={showPassword ? 'text' : 'password'} autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'} value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 8 characters" minLength={8} required/><button type="button" className="icon-button" onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></span></label>
+        {authError && <p className="form-error">{authError}</p>}{notice && <p className="form-success">{notice}</p>}
+        <button className="primary wide" disabled={authBusy}>{authBusy ? 'Please wait…' : authMode === 'signin' ? 'Sign in securely' : 'Create secure account'} <ArrowUpRight size={16}/></button>
+      </form>
+      {authMode === 'signin' && <button className="text-button" disabled={authBusy} onClick={resetPassword}>Forgot password?</button>}
+      <div className="security-foot"><ShieldCheck size={15}/> Your portfolio is protected by account-level database permissions.</div>
+    </div><p className="public-foot">Public information is separate from private account data. No broker connection or live trading is enabled.</p></main>
+  );
+
+  return (
+    <main className="dashboard">
+      <header className="topbar"><div><div className="logo">Invest<span>IQ</span></div><small>INDIA · PERSONAL INVESTMENT DESK</small></div><div className="user-menu"><span>{user.email}</span><button className="secondary" onClick={signOut}><LogOut size={15}/> Sign out</button></div></header>
+      <section className="intro"><div><p className="eyebrow">YOUR PRIVATE WORKSPACE</p><h1>{portfolio?.name ?? 'Your investment desk'}</h1><p className="muted">A clear view of your manually maintained Indian equity portfolio.</p></div><button className="primary" onClick={() => setShowHoldingForm(v => !v)}><Plus size={16}/> Add holding</button></section>
+      <div className="privacy-banner"><ShieldCheck size={17}/><span><strong>Private portfolio</strong> · Only your signed-in account can access these records.</span></div>
+      {actionError && <div className="error-banner">{actionError}</div>}
+      <div className="metrics">
+        <article><small>Estimated portfolio value</small><strong>{money(referenceValue)}</strong><span className="metric-caption">Uses manually entered reference prices</span></article>
+        <article><small>Invested amount</small><strong>{money(invested)}</strong><span className="metric-caption">Based on average buy price</span></article>
+        <article><small>Unrealised P&amp;L</small><strong className={profitLoss >= 0 ? 'positive' : 'negative'}>{money(profitLoss)} ({invested ? (profitLoss / invested * 100).toFixed(2) : '0.00'}%)</strong><span className="metric-caption">{hasReferencePrices ? 'Indicative; prices are manual' : 'Add reference prices to estimate P&L'}</span></article>
+        <article><small>Holdings</small><strong>{holdings.length}</strong><span className="metric-caption">Across your portfolio</span></article>
+      </div>
+      {showHoldingForm && <section className="panel form-panel"><div className="panel-heading"><div><h2>Add a holding</h2><p className="muted">Enter a position manually. Prices are not fetched live.</p></div><button className="secondary" onClick={() => setShowHoldingForm(false)}>Close</button></div>
+        <form onSubmit={addHolding} className="fields">
+          <label>Stock symbol<input value={holdingForm.symbol} onChange={e => setHoldingForm(v => ({...v, symbol:e.target.value}))} placeholder="e.g. RELIANCE" required/></label>
+          <label>Company name<input value={holdingForm.company_name} onChange={e => setHoldingForm(v => ({...v, company_name:e.target.value}))} placeholder="e.g. Reliance Industries" required/></label>
+          <label>Exchange<select value={holdingForm.exchange} onChange={e => setHoldingForm(v => ({...v, exchange:e.target.value as 'NSE'|'BSE'}))}><option value="NSE">NSE</option><option value="BSE">BSE</option></select></label>
+          <label>Quantity<input type="number" min="0.000001" step="any" value={holdingForm.quantity} onChange={e => setHoldingForm(v => ({...v, quantity:e.target.value}))} required/></label>
+          <label>Average buy price (₹)<input type="number" min="0.0001" step="any" value={holdingForm.average_buy_price} onChange={e => setHoldingForm(v => ({...v, average_buy_price:e.target.value}))} required/></label>
+          <label>Reference price (₹) · optional<input type="number" min="0" step="any" value={holdingForm.reference_price} onChange={e => setHoldingForm(v => ({...v, reference_price:e.target.value}))} placeholder="Manual price only"/></label>
+          <div className="form-actions"><button className="primary">Save holding</button></div>
+        </form>
+      </section>}
+      <section className="panel"><div className="panel-heading"><div><h2>Your holdings</h2><p className="muted">Saved to your account and synced when you sign in on another device.</p></div><span className="count-pill">{holdings.length} positions</span></div>
+        {workspaceBusy ? <p className="muted">Loading your private data…</p> : holdings.length === 0 ? <div className="empty-state"><div className="icon-orb"><Activity size={22}/></div><h3>Your portfolio starts here</h3><p className="muted">Add your first Indian stock holding. Nothing is pre-filled or shared publicly.</p><button className="primary" onClick={() => setShowHoldingForm(true)}><Plus size={16}/> Add your first holding</button></div> :
+          <div className="table-wrap"><table><thead><tr><th>Company</th><th>Symbol</th><th>Qty</th><th>Avg. buy</th><th>Reference</th><th>Invested</th><th>Unrealised P&amp;L</th><th></th></tr></thead><tbody>
+            {holdings.map(item => { const price = Number(item.reference_price ?? item.average_buy_price); const pnl = (price - Number(item.average_buy_price)) * Number(item.quantity); return <tr key={item.id}><td>{item.company_name}</td><td><strong>{item.symbol}</strong><small className="exchange">{item.exchange}</small></td><td>{Number(item.quantity).toLocaleString('en-IN')}</td><td>{money(Number(item.average_buy_price))}</td><td>{item.reference_price === null ? 'Not set' : money(Number(item.reference_price))}</td><td>{money(Number(item.quantity) * Number(item.average_buy_price))}</td><td className={pnl >= 0 ? 'positive' : 'negative'}>{item.reference_price === null ? '—' : money(pnl)}</td><td><button className="icon-button danger" aria-label={'Delete ' + item.symbol} onClick={() => deleteHolding(item.id)}><Trash2 size={15}/></button></td></tr>; })}
+          </tbody></table></div>}
+      </section>
+      <section className="panel watch-panel"><div className="panel-heading"><div><h2>Watchlist</h2><p className="muted">Keep track of symbols you want to research.</p></div></div>
+        <form className="watch-form" onSubmit={addWatchItem}><input aria-label="Watchlist symbol" value={watchSymbol} onChange={e => setWatchSymbol(e.target.value)} placeholder="Add NSE/BSE symbol" required/><select aria-label="Watchlist exchange" value={watchExchange} onChange={e => setWatchExchange(e.target.value as 'NSE'|'BSE')}><option>NSE</option><option>BSE</option></select><button className="primary"><Plus size={15}/> Add</button></form>
+        <div className="watch-items">{watchlist.map(item => <div className="watch-item" key={item.id}><span><strong>{item.symbol}</strong><small>{item.exchange}</small></span><button className="icon-button danger" aria-label={'Remove ' + item.symbol} onClick={() => deleteWatchItem(item.id)}><Trash2 size={14}/></button></div>)}{watchlist.length === 0 && <p className="muted">Your watchlist is empty.</p>}</div>
+      </section>
+      <footer>InvestIQ · Educational tracking tool, not investment advice · No live market data or broker trading is connected.</footer>
+    </main>
+  );
+}
