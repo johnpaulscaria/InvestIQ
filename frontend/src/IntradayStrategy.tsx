@@ -27,6 +27,8 @@ export default function IntradayStrategy() {
   useEffect(() => { window.localStorage.setItem('investiq-trading-pool', capital); }, [capital]);
   const [entry, setEntry] = useState('');
   const [stop, setStop] = useState('');
+  const [autoLevels, setAutoLevels] = useState(true);
+  const [autoLevelsNote, setAutoLevelsNote] = useState('Waiting for a fresh market quote…');
   const [dailyPnl, setDailyPnl] = useState('0');
   const [tradesTaken, setTradesTaken] = useState('0');
   const [symbol, setSymbol] = useState('RELIANCE');
@@ -83,6 +85,34 @@ export default function IntradayStrategy() {
   const quoteAge = selectedQuote?.updatedEpoch ? Math.max(0, (Date.now() / 1000 - selectedQuote.updatedEpoch) / 60) : null;
   const quoteFresh = Boolean(selectedQuote && quoteAge !== null && quoteAge <= 5 && selectedQuote.marketState === 'OPEN');
   const estimatePrice = selectedQuote?.previousClose && selectedQuote.previousClose > 0 ? selectedQuote.previousClose : null;
+
+  // Auto-create provisional breakout levels from the selected stock's fresh
+  // session high/low. These are watch levels, not a confirmed trade signal.
+  useEffect(() => {
+    if (!autoLevels) return;
+    if (!selectedQuote || !quoteFresh || !(selectedQuote.high > 0) || !(selectedQuote.low > 0) || selectedQuote.high <= selectedQuote.low) {
+      setEntry('');
+      setStop('');
+      setAutoLevelsNote('Automatic levels need a fresh quote with valid session high/low. No trade levels generated.');
+      return;
+    }
+    const tick = 0.05;
+    const sessionRange = selectedQuote.high - selectedQuote.low;
+    const riskDistance = Math.max(sessionRange * 0.35, tick * 4);
+    if (direction === 'BUY') {
+      const trigger = Math.ceil((selectedQuote.high + tick) / tick) * tick;
+      const protectiveStop = Math.floor((selectedQuote.high - riskDistance) / tick) * tick;
+      setEntry(trigger.toFixed(2));
+      setStop(Math.max(tick, protectiveStop).toFixed(2));
+      setAutoLevelsNote('Auto watch levels from today’s session high/low. Buy only after a candle closes above the trigger with volume confirmation.');
+    } else {
+      const trigger = Math.floor((selectedQuote.low - tick) / tick) * tick;
+      const protectiveStop = Math.ceil((selectedQuote.low + riskDistance) / tick) * tick;
+      setEntry(Math.max(tick, trigger).toFixed(2));
+      setStop(protectiveStop.toFixed(2));
+      setAutoLevelsNote('Auto watch levels from today’s session high/low. Short only after a candle closes below the trigger with volume confirmation; intraday only.');
+    }
+  }, [autoLevels, symbol, direction, selectedQuote?.updatedAt, quoteFresh]);
 
   const plan = useMemo(() => {
     const funds = numberValue(capital);
@@ -182,8 +212,10 @@ export default function IntradayStrategy() {
         <div className="selected-quote"><div><small>Moneycontrol price · {selectedQuote ? (quoteFresh ? 'LIVE CHECK' : selectedQuote.status) : estimatePrice ? 'ESTIMATE ONLY' : 'UNAVAILABLE'}</small><strong>{selectedQuote ? rupees(selectedQuote.price) : estimatePrice ? `${rupees(estimatePrice)} · previous close estimate` : 'No price available'}</strong><small>{selectedQuote?.updatedAt ? `Updated ${selectedQuote.updatedAt}` : 'No verified timestamp'}</small></div><a href="https://groww.in/stocks" target="_blank" rel="noreferrer">Check Groww</a></div>
         <label>Groww current price (₹) · enter to compare<input type="number" min="0" step="0.05" value={growwPrice} onChange={e=>setGrowwPrice(e.target.value)} placeholder="Type price shown in Groww"/></label>
         {priceDifference !== null && <p className="intraday-hint">Moneycontrol vs Groww: {priceDifference >= 0 ? '+' : ''}{rupees(priceDifference)} ({(priceDifference / comparison * 100).toFixed(2)}%). Check timestamps and exchange before using either price.</p>}
-        <label>BUY PRICE · entry price (₹)<input type="number" min="0" step="0.05" value={entry} onChange={e=>setEntry(e.target.value)} placeholder="Enter verified Groww price"/></label>
-        <label>STOP-LOSS · exit price (₹)<input type="number" min="0" step="0.05" value={stop} onChange={e=>setStop(e.target.value)} placeholder="Enter chart-based stop"/></label>
+        <div className="auto-levels-heading"><strong>Automatic trade levels</strong><button type="button" className="intraday-refresh" onClick={() => setAutoLevels(true)}>Use automatic levels</button></div>
+        <p className="intraday-hint">{autoLevelsNote} {autoLevels ? 'You can still edit either value manually.' : 'Manual mode is active; select “Use automatic levels” to recalculate.'}</p>
+        <label>BUY PRICE · entry trigger (₹)<input type="number" min="0" step="0.05" value={entry} onChange={e=>{setAutoLevels(false);setEntry(e.target.value);}} placeholder="Auto-filled from fresh session range"/></label>
+        <label>STOP-LOSS · exit price (₹)<input type="number" min="0" step="0.05" value={stop} onChange={e=>{setAutoLevels(false);setStop(e.target.value);}} placeholder="Auto-filled from fresh session range"/></label>
         <div className="intraday-results">
           <div><small>Slot allocation cap</small><strong>{rupees(plan.allocation)}</strong></div>
           <div><small>Risk allowance</small><strong>{rupees(plan.riskBudget)}</strong></div>
