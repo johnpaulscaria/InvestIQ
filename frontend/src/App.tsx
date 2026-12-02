@@ -49,26 +49,27 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!user || !supabase) { setPortfolio(null); setHoldings([]); setWatchlist([]); return; }
+    const client = supabase;
+    if (!user || !client) { setPortfolio(null); setHoldings([]); setWatchlist([]); return; }
     let cancelled = false;
     const load = async () => {
       setWorkspaceBusy(true); setActionError('');
       try {
-        const profile = await supabase.from('profiles').upsert({
+        const profile = await client.from('profiles').upsert({
           id: user.id, display_name: user.user_metadata?.full_name ?? user.email?.split('@')[0] ?? null
         }, { onConflict: 'id' });
         if (profile.error) throw profile.error;
-        let { data: portfolios, error } = await supabase.from('portfolios').select('id,name').order('created_at', { ascending: true }).limit(1);
+        let { data: portfolios, error } = await client.from('portfolios').select('id,name').order('created_at', { ascending: true }).limit(1);
         if (error) throw error;
         if (!portfolios?.length) {
-          const created = await supabase.from('portfolios').insert({ user_id: user.id, name: 'My Portfolio', base_currency: 'INR' }).select('id,name').single();
+          const created = await client.from('portfolios').insert({ user_id: user.id, name: 'My Portfolio', base_currency: 'INR' }).select('id,name').single();
           if (created.error) throw created.error;
           portfolios = [created.data];
         }
         const current = portfolios[0] as Portfolio;
         const [holdingResult, watchResult] = await Promise.all([
-          supabase.from('holdings').select('*').eq('portfolio_id', current.id).order('created_at', { ascending: false }),
-          supabase.from('watchlist_items').select('id,symbol,exchange').order('created_at', { ascending: false })
+          client.from('holdings').select('*').eq('portfolio_id', current.id).order('created_at', { ascending: false }),
+          client.from('watchlist_items').select('id,symbol,exchange').order('created_at', { ascending: false })
         ]);
         if (holdingResult.error) throw holdingResult.error;
         if (watchResult.error) throw watchResult.error;
