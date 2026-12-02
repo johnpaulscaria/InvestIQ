@@ -5,6 +5,7 @@ import type { User } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import './styles.css';
 import Research from './Research';
+import IntradayStrategy from './IntradayStrategy';
 
 type Portfolio = { id: string; name: string };
 type Holding = {
@@ -201,6 +202,7 @@ export default function App() {
         <article><small>Unrealised P&amp;L</small><strong className={profitLoss >= 0 ? 'positive' : 'negative'}>{money(profitLoss)} ({invested ? (profitLoss / invested * 100).toFixed(2) : '0.00'}%)</strong><span className="metric-caption">{hasReferencePrices ? 'Indicative; prices are manual' : 'Add reference prices to estimate P&L'}</span></article>
         <article><small>Holdings</small><strong>{holdings.length}</strong><span className="metric-caption">Across your portfolio</span></article>
       </div>
+      <IntradayStrategy />
       <Research />
       {showHoldingForm && <section className="panel form-panel"><div className="panel-heading"><div><h2>Add a holding</h2><p className="muted">Enter a position manually. Prices are not fetched live.</p></div><button className="secondary" onClick={() => setShowHoldingForm(false)}>Close</button></div>
         <form onSubmit={addHolding} className="fields">
