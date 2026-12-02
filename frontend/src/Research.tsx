@@ -51,7 +51,7 @@ function analyse(symbol: string, candles: Candle[]): Analysis | null {
   reasons.push('RSI ' + rsi.toFixed(0) + (rsi > 70 ? ' — overheated' : rsi < 40 ? ' — weak momentum' : ' — momentum check'));
   reasons.push(macd > signal ? 'MACD is above its signal line' : 'MACD is below its signal line');
   if (avgVolume20 > 0) reasons.push(latest.volume > avgVolume20 * 1.25 ? 'Volume is above its 20-day average' : 'No strong volume expansion');
-  const p = candles.at(-2), p2 = candles[candles.length - 3];
+  const p = candles[candles.length - 2], p2 = candles[candles.length - 3];
   let pattern = 'No clear candle pattern';
   if (p && p2 && latest.close > latest.open && p.close < p.open && latest.close > p.open && latest.open < p.close) pattern = 'Bullish engulfing candidate';
   else if (p && p2 && latest.close < latest.open && p.close > p.open && latest.open > p.close && latest.close < p.open) pattern = 'Bearish engulfing candidate';
