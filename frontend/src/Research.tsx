@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Activity, ArrowDownRight, ArrowUpRight, BarChart3, ExternalLink, RefreshCw, Search, ShieldCheck, TrendingDown, TrendingUp } from 'lucide-react';
-import { Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import './Research.css';
 
 type Candle = { date: string; open: number; high: number; low: number; close: number; volume: number };
 type Analysis = {
@@ -147,7 +148,7 @@ export default function Research() {
           <div className="pattern-box"><div><BarChart3 size={16}/><strong>Pattern check</strong></div><p>{current.pattern}</p><small>20-session support: {money(current.support)} · Resistance: {money(current.resistance)}</small></div>
           <div className="risk-grid"><div><small>Indicative stop reference</small><strong className="negative">{money(current.stop)}</strong></div><div><small>2R target reference</small><strong className="positive">{money(current.target)}</strong></div></div>
           <div className="reasons-box"><strong>Why this signal?</strong>{current.reasons.map(r => <p key={r}><span>•</span>{r}</p>)}</div>
-          <a className="moneycontrol-link" href={`https://www.moneycontrol.com/india/stockpricequote/`} target="_blank" rel="noreferrer">Open Moneycontrol market research <ExternalLink size={14}/></a>
+          <a className="moneycontrol-link" href="https://www.moneycontrol.com/stocksmarketsindia/" target="_blank" rel="noreferrer">Open Moneycontrol market research <ExternalLink size={14}/></a>
         </> : <div className="research-empty"><TrendingUp size={26}/><p>Choose a stock to inspect its technical setup.</p></div>}
       </div>
     </div>
