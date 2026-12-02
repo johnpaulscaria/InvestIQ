@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Activity, ArrowDownRight, ArrowUpRight, BarChart3, ExternalLink, RefreshCw, Search, ShieldCheck, TrendingDown, TrendingUp } from 'lucide-react';
+import type { FormEvent } from 'react';
+import { Activity, ArrowDownRight, ArrowUpRight, BarChart3, ExternalLink, RefreshCw, Search, ShieldCheck, TrendingUp } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import './Research.css';
 
@@ -92,13 +93,13 @@ export default function Research() {
       finally { completed++; setProgress(completed); }
     }));
     results.sort((a,b) => b.score - a.score || b.latest.close / b.sma20 - a.latest.close / a.sma20);
-    setItems(results); setLastRefresh(new Date());
+    if (results.length) setItems(results); setLastRefresh(new Date());
     if (!results.length) setError('The free end-of-day data source could not be reached. Please retry shortly.');
     setLoading(false);
   }
   useEffect(() => { void load(); }, []);
 
-  async function searchSymbol(event: React.FormEvent) {
+  async function searchSymbol(event: FormEvent) {
     event.preventDefault(); const symbol = customSymbol.trim().toUpperCase().replace(/[^A-Z0-9&-]/g, '');
     if (!symbol) return;
     setLoading(true); setError('');
