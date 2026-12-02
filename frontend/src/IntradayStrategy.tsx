@@ -106,7 +106,7 @@ export default function IntradayStrategy() {
   return <section className="intraday-wrap">
     <div className="intraday-heading"><div><p className="eyebrow">INTRADAY · CASH EQUITY · NSE</p><h2>Intraday trading desk</h2><p className="muted">₹10,000 starting pool · one core pick + one flexible pick · capital compounds after each day.</p></div><span className="intraday-tag">Paper-trade first</span></div>
     <div className="market-feed-panel">
-      <div className="market-feed-heading"><div><p className="eyebrow">MONEYCONTROL MARKET FEED</p><h3>Current market prices</h3><p className="muted">Refreshes every 60 seconds · Compare against Groww before trading</p></div><button type="button" className="intraday-refresh" onClick={() => void refreshQuotes()} disabled={quoteLoading}>{quoteLoading ? 'Updating…' : 'Refresh prices'}</button></div>
+      <div className="market-feed-heading"><div><p className="eyebrow">SECONDARY PRICE CHECK · MONEYCONTROL</p><h3>Current market prices</h3><p className="muted">Refreshes every 60 seconds · Compare against Groww before trading</p></div><button type="button" className="intraday-refresh" onClick={() => void refreshQuotes()} disabled={quoteLoading}>{quoteLoading ? 'Updating…' : 'Refresh prices'}</button></div>
       <div className="market-feed-grid">{CANDIDATES.map(item => {
         const q = quotes.find(candidate => candidate.symbol === item.symbol);
         const age = q?.updatedEpoch ? Math.max(0, (Date.now() / 1000 - q.updatedEpoch) / 60) : null;
@@ -117,21 +117,21 @@ export default function IntradayStrategy() {
           {q ? <><strong>{rupees(q.price)}</strong><span className={q.change >= 0 ? 'quote-positive' : 'quote-negative'}>{q.change >= 0 ? '+' : ''}{rupees(q.change)} ({q.changePercent.toFixed(2)}%)</span><small>{fresh ? 'LIVE · timestamp checked' : q.status === 'LAST TRADED' ? 'LAST TRADED · market closed' : 'DELAYED / VERIFY'}</small><small>Updated: {q.updatedAt}</small></> : <><strong>{estimate ? rupees(estimate) : 'Price unavailable'}</strong><small>{estimate ? 'ESTIMATE · previous close, not live' : 'No verified quote or estimate'}</small></>}
         </button>;
       })}</div>
-      <div className="market-feed-foot"><span>Source: Moneycontrol · Last fetch: {quoteUpdated ? new Date(quoteUpdated).toLocaleTimeString('en-IN') : 'Not yet successful'}</span><a href="https://www.moneycontrol.com/stocksmarketsindia/" target="_blank" rel="noreferrer">Open Moneycontrol</a></div>
+      <div className="market-feed-foot"><span>Source: Moneycontrol secondary quote · Last fetch: {quoteUpdated ? new Date(quoteUpdated).toLocaleTimeString('en-IN') : 'Not yet successful'}</span><a href="https://www.moneycontrol.com/stocksmarketsindia/" target="_blank" rel="noreferrer">Open Moneycontrol</a></div>
       {quoteErrors.length > 0 && <p className="intraday-warning">Some prices could not be retrieved: {quoteErrors.slice(0, 3).join(' · ')}</p>}
       <p className="intraday-hint">Any estimate is explicitly labelled and uses the last available previous-close value only. Estimates and stale prices are not valid entry signals. If no value is returned, InvestIQ shows unavailable instead of inventing a price.</p>
     </div>
     <div className="intraday-config-panel">
       <div><p className="eyebrow">ACTIVE ANALYSIS CONFIGURATION</p><h3>Intraday + short-term scanner</h3><p className="muted">Both same-day trades and 2–10 trading-day setups are enabled. Scan scope: broad, liquid NSE shares.</p></div>
       <div className="intraday-config-pills"><span>₹10,000 trading pool</span><span>2 recommendations maximum</span><span>1 Core + 1 Flexible</span><span>Intraday + 2–10 days</span><span>Broad liquid NSE universe</span></div>
-      <p className="intraday-hint">The current Moneycontrol connector supplies quote/day-summary fields for the existing watchlist, not a verified broad-universe 1-minute/5-minute candle feed. Until that feed is connected, the scanner must not invent a ranked top 5 or exact buy/sell levels. Missing candle data = WAIT.</p>
+      <p className="intraday-hint">Moneycontrol remains a secondary quote comparison only. Historical patterns and scanner rankings come from the authorized Groww candle feed; if it is not connected, no historical top-five ranking or trade signal is generated.</p>
 
-      <p className="intraday-hint">Historical scanner: 365 calendar days of daily candles, 45 days of 5-minute candles (for the top 20 daily candidates), and 7 days of 1-minute refinement (for the top 5 intraday candidates). This requires an authorized Groww API data subscription and access token.</p>
+      <p className="intraday-hint">Historical scanner: up to 365 calendar days of daily candles, 45 days of 5-minute candles (top 20 candidates), and 7 days of 1-minute refinement (top 5 intraday candidates). Groww currently advertises API access at ₹499/month plus taxes; live and historical data require an active subscription and access token.</p>
       <div className="history-scan-actions">
         <button type="button" className="intraday-refresh" onClick={() => void runHistoricalScan()} disabled={historyLoading}>{historyLoading ? 'Scanning historical candles…' : 'Run historical NSE scan'}</button>
         <span className="muted">50 liquid NSE candidates · read-only · no orders</span>
       </div>
-      {historyStatus && !historyStatus.configured && <p className="intraday-warning">Groww historical data is not connected. The connector is deployed, but it needs GROWW_ACCESS_TOKEN in Supabase Edge Function secrets. Groww advertises its API data plan at ₹499 + taxes/month; no subscription has been purchased or activated.</p>}
+      {historyStatus && !historyStatus.configured && <p className="intraday-warning">Groww historical data is not connected. The connector is deployed, but it needs GROWW_ACCESS_TOKEN in Supabase Edge Function secrets. Groww advertises its API data plan at ₹499 + taxes/month; no subscription has been purchased or activated. Do not paste API keys or tokens into this page.</p>}
       {historyError && <p className="intraday-warning">{historyError}</p>}
       {historyScan && <div className="history-scan-results">
         <div className="history-coverage">
@@ -145,6 +145,8 @@ export default function IntradayStrategy() {
         {(historyScan.intradayTop ?? []).map((item: any, index: number) => <div className="history-result-row" key={'i'+item.symbol}><strong>{index+1}. {item.symbol}</strong><span>Score {item.score}/100</span><span>{item.pattern}</span><small>VWAP {item.vwap ? rupees(item.vwap) : 'Unavailable'} · Volume {Number(item.volumeRatio ?? 0).toFixed(2)}× average</small></div>)}
         <h4>Top 5 · 2–10 day watchlist</h4>
         {(historyScan.dailyTop ?? []).map((item: any, index: number) => <div className="history-result-row" key={'d'+item.symbol}><strong>{index+1}. {item.symbol}</strong><span>Score {item.score}/100</span><span>{item.pattern}</span><small>20-day momentum {Number(item.momentum20d ?? 0).toFixed(2)}% · RSI {Number(item.rsi14 ?? 0).toFixed(1)} · Volume {Number(item.volumeRatio ?? 0).toFixed(2)}×</small></div>)}
+        <h4>1-minute entry refinement · top 5</h4>
+        {(historyScan.oneMinuteTop ?? []).map((item: any) => <div className="history-result-row" key={'m'+item.symbol}><strong>{item.symbol}</strong><span>{item.bars} candles</span><span>{item.analysis?.pattern ?? item.error ?? 'No 1-minute pattern'}</span><small>VWAP {item.analysis?.vwap ? rupees(item.analysis.vwap) : 'Unavailable'} · Volume {Number(item.analysis?.volumeRatio ?? 0).toFixed(2)}× average · Score {item.analysis?.score ?? 0}/100</small></div>)}
         <h4>Maximum 2 trade ideas</h4>
         {(historyScan.recommendations ?? []).map((item: any) => <div className="history-result-row" key={item.symbol+item.slot}><strong>{item.slot} · {item.symbol} · {item.horizon}</strong><span>{item.action}</span><span>{item.pattern}</span><small>Reference {item.entryTrigger ? rupees(item.entryTrigger) : 'Unavailable'} · Stop {item.stopLoss ? rupees(item.stopLoss) : 'Unavailable'} · T1 {item.target1 ? rupees(item.target1) : '—'} · T2 {item.target2 ? rupees(item.target2) : '—'} · Qty {item.quantity}</small><small>Quote age: {item.quoteAgeMinutes === null ? 'unknown' : Number(item.quoteAgeMinutes).toFixed(1)+' min'} · {item.stopBasis}</small></div>)}
         <p className="intraday-hint">These are rule-based research ranks, not probabilities or guaranteed trades. If quote timestamps are stale, candles are missing, or the signal is weak, the action must remain WAIT. Verify the price on Groww before any decision.</p>
