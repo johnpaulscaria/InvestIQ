@@ -30,7 +30,7 @@ export default function IntradayStrategy() {
   const [symbol, setSymbol] = useState('RELIANCE');
   const [setup, setSetup] = useState('Opening-range breakout');
   const [direction, setDirection] = useState<'BUY'|'SELL'>('BUY');
-  const [quotes, setQuotes] = useState<MarketQuote[]>([]);
+  const [quotes, setQuotes] = useState<MarketQuote[]>(() => { try { return typeof window === 'undefined' ? [] : JSON.parse(window.localStorage.getItem('investiq-moneycontrol-quotes') || '[]'); } catch { return []; } });
   const [quoteErrors, setQuoteErrors] = useState<string[]>([]);
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [quoteUpdated, setQuoteUpdated] = useState('');
@@ -43,7 +43,7 @@ export default function IntradayStrategy() {
       const { data, error } = await supabase.functions.invoke('moneycontrol-quotes', { body: { symbols: CANDIDATES.map(item => item.symbol) } });
       if (error) throw error;
       const valid = Array.isArray(data?.quotes) ? data.quotes.filter((q: any) => Number.isFinite(Number(q.price)) && Number(q.price) > 0 && q.updatedAt) : [];
-      setQuotes(valid);
+      if (valid.length) { setQuotes(valid); window.localStorage.setItem('investiq-moneycontrol-quotes', JSON.stringify(valid)); }
       setQuoteErrors(Array.isArray(data?.errors) ? data.errors.map((e: any) => `${e.symbol}: ${e.message}`) : []);
       setQuoteUpdated(data?.fetchedAt || new Date().toISOString());
     } catch (error) {
