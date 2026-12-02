@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Calculator, ShieldAlert, Target, ExternalLink } from 'lucide-react';
 import './IntradayStrategy.css';
+import { supabase } from './lib/supabase';
+
+type MarketQuote = { symbol: string; name: string; price: number; change: number; changePercent: number; open: number; high: number; low: number; previousClose: number; volume: number; updatedAt: string; updatedEpoch: number; ageMinutes: number | null; marketState: string; status: string; source: string; };
 
 const CANDIDATES = [
   { symbol: 'RELIANCE', name: 'Reliance Industries', why: 'Highly traded large-cap; watch for opening-range breakout with volume.' },
@@ -27,6 +30,39 @@ export default function IntradayStrategy() {
   const [symbol, setSymbol] = useState('RELIANCE');
   const [setup, setSetup] = useState('Opening-range breakout');
   const [direction, setDirection] = useState<'BUY'|'SELL'>('BUY');
+  const [quotes, setQuotes] = useState<MarketQuote[]>([]);
+  const [quoteErrors, setQuoteErrors] = useState<string[]>([]);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [quoteUpdated, setQuoteUpdated] = useState('');
+  const [growwPrice, setGrowwPrice] = useState('');
+
+  const refreshQuotes = async () => {
+    if (!supabase) { setQuoteErrors(['Market-data connection is not configured.']); return; }
+    setQuoteLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('moneycontrol-quotes', { body: { symbols: CANDIDATES.map(item => item.symbol) } });
+      if (error) throw error;
+      const valid = Array.isArray(data?.quotes) ? data.quotes.filter((q: any) => Number.isFinite(Number(q.price)) && Number(q.price) > 0 && q.updatedAt) : [];
+      setQuotes(valid);
+      setQuoteErrors(Array.isArray(data?.errors) ? data.errors.map((e: any) => `${e.symbol}: ${e.message}`) : []);
+      setQuoteUpdated(data?.fetchedAt || new Date().toISOString());
+    } catch (error) {
+      setQuoteErrors([error instanceof Error ? error.message : 'Could not retrieve Moneycontrol prices.']);
+    } finally { setQuoteLoading(false); }
+  };
+
+  useEffect(() => {
+    void refreshQuotes();
+    const timer = window.setInterval(() => { void refreshQuotes(); }, 60000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const selectedQuote = quotes.find(q => q.symbol === symbol);
+  const comparison = Number(growwPrice);
+  const priceDifference = selectedQuote && comparison > 0 ? selectedQuote.price - comparison : null;
+  const quoteAge = selectedQuote?.updatedEpoch ? Math.max(0, (Date.now() / 1000 - selectedQuote.updatedEpoch) / 60) : null;
+  const quoteFresh = Boolean(selectedQuote && quoteAge !== null && quoteAge <= 5 && selectedQuote.marketState === 'OPEN');
+  const estimatePrice = selectedQuote?.previousClose && selectedQuote.previousClose > 0 ? selectedQuote.previousClose : null;
 
   const plan = useMemo(() => {
     const funds = numberValue(capital);
@@ -49,6 +85,22 @@ export default function IntradayStrategy() {
 
   return <section className="intraday-wrap">
     <div className="intraday-heading"><div><p className="eyebrow">INTRADAY · CASH EQUITY · NSE</p><h2>Intraday trading desk</h2><p className="muted">₹10,000 starting pool · one core pick + one flexible pick · capital compounds after each day.</p></div><span className="intraday-tag">Paper-trade first</span></div>
+    <div className="market-feed-panel">
+      <div className="market-feed-heading"><div><p className="eyebrow">MONEYCONTROL MARKET FEED</p><h3>Current market prices</h3><p className="muted">Refreshes every 60 seconds · Compare against Groww before trading</p></div><button type="button" className="intraday-refresh" onClick={() => void refreshQuotes()} disabled={quoteLoading}>{quoteLoading ? 'Updating…' : 'Refresh prices'}</button></div>
+      <div className="market-feed-grid">{CANDIDATES.map(item => {
+        const q = quotes.find(candidate => candidate.symbol === item.symbol);
+        const age = q?.updatedEpoch ? Math.max(0, (Date.now() / 1000 - q.updatedEpoch) / 60) : null;
+        const fresh = Boolean(q && age !== null && age <= 5 && q.marketState === 'OPEN');
+        const estimate = q?.previousClose && q.previousClose > 0 ? q.previousClose : null;
+        return <button type="button" key={item.symbol} className={symbol === item.symbol ? 'market-quote-card selected' : 'market-quote-card'} onClick={() => setSymbol(item.symbol)}>
+          <span className="market-quote-symbol">{item.symbol}</span>
+          {q ? <><strong>{rupees(q.price)}</strong><span className={q.change >= 0 ? 'quote-positive' : 'quote-negative'}>{q.change >= 0 ? '+' : ''}{rupees(q.change)} ({q.changePercent.toFixed(2)}%)</span><small>{fresh ? 'LIVE · timestamp checked' : q.status === 'LAST TRADED' ? 'LAST TRADED · market closed' : 'DELAYED / VERIFY'}</small><small>Updated: {q.updatedAt}</small></> : <><strong>{estimate ? rupees(estimate) : 'Price unavailable'}</strong><small>{estimate ? 'ESTIMATE · previous close, not live' : 'No verified quote or estimate'}</small></>}
+        </button>;
+      })}</div>
+      <div className="market-feed-foot"><span>Source: Moneycontrol · Last fetch: {quoteUpdated ? new Date(quoteUpdated).toLocaleTimeString('en-IN') : 'Not yet successful'}</span><a href="https://www.moneycontrol.com/stocksmarketsindia/" target="_blank" rel="noreferrer">Open Moneycontrol</a></div>
+      {quoteErrors.length > 0 && <p className="intraday-warning">Some prices could not be retrieved: {quoteErrors.slice(0, 3).join(' · ')}</p>}
+      <p className="intraday-hint">Any estimate is explicitly labelled and uses the last available previous-close value only. Estimates and stale prices are not valid entry signals. If no value is returned, InvestIQ shows unavailable instead of inventing a price.</p>
+    </div>
     <div className="intraday-rules">
       <div><small>Trading pool</small><strong>₹10,000 starting</strong></div>
       <div><small>Risk per trade</small><strong>0.5% of capital</strong></div>
@@ -64,7 +116,10 @@ export default function IntradayStrategy() {
           <label>Stock<input value={symbol} onChange={e=>setSymbol(e.target.value.toUpperCase())} placeholder="NSE symbol"/></label>
           <label>Direction<select value={direction} onChange={e=>setDirection(e.target.value as 'BUY'|'SELL')}><option value="BUY">BUY</option><option value="SELL">SELL</option></select></label>
         </div>
-        <label>Entry price from Groww (₹)<input type="number" min="0" step="0.05" value={entry} onChange={e=>setEntry(e.target.value)} placeholder="Enter current market price"/></label>
+        <div className="selected-quote"><div><small>Moneycontrol price · {selectedQuote ? (quoteFresh ? 'LIVE CHECK' : selectedQuote.status) : estimatePrice ? 'ESTIMATE ONLY' : 'UNAVAILABLE'}</small><strong>{selectedQuote ? rupees(selectedQuote.price) : estimatePrice ? `${rupees(estimatePrice)} · previous close estimate` : 'No price available'}</strong><small>{selectedQuote?.updatedAt ? `Updated ${selectedQuote.updatedAt}` : 'No verified timestamp'}</small></div><a href="https://groww.in/stocks" target="_blank" rel="noreferrer">Check Groww</a></div>
+        <label>Groww current price (₹) · enter to compare<input type="number" min="0" step="0.05" value={growwPrice} onChange={e=>setGrowwPrice(e.target.value)} placeholder="Type price shown in Groww"/></label>
+        {priceDifference !== null && <p className="intraday-hint">Moneycontrol vs Groww: {priceDifference >= 0 ? '+' : ''}{rupees(priceDifference)} ({(priceDifference / comparison * 100).toFixed(2)}%). Check timestamps and exchange before using either price.</p>}
+        <label>Trade entry price (₹)<input type="number" min="0" step="0.05" value={entry} onChange={e=>setEntry(e.target.value)} placeholder="Enter verified Groww price"/></label>
         <label>Stop-loss price (₹)<input type="number" min="0" step="0.05" value={stop} onChange={e=>setStop(e.target.value)} placeholder="Enter chart-based stop"/></label>
         <div className="intraday-results">
           <div><small>Slot allocation cap</small><strong>{rupees(plan.allocation)}</strong></div>
@@ -96,6 +151,6 @@ export default function IntradayStrategy() {
       <div className="intraday-watch-head"><div><p className="eyebrow">DAILY CANDIDATE UNIVERSE</p><h3>Liquid stocks to scan</h3><p className="muted">Use one core stock and one flexible stock at most. Candidates are not buy signals; verify today's setup and price in Groww.</p></div><a href="https://www.moneycontrol.com/stocksmarketsindia/" target="_blank" rel="noreferrer">Market dashboard <ExternalLink size={13}/></a></div>
       <div className="intraday-candidates">{CANDIDATES.map(item=><button key={item.symbol} className={symbol===item.symbol?'intraday-candidate active':'intraday-candidate'} onClick={()=>setSymbol(item.symbol)}><strong>{item.symbol}</strong><span>{item.name}</span><small>{item.why}</small></button>)}</div>
     </div>
-    <p className="intraday-disclaimer">The ₹1,500 daily profit figure is an aspiration, not a forecast or guarantee. This module does not receive live intraday quotes and does not place orders. Enter the live price and chart-based stop you see in Groww. Candidate names are a scan list only, not recommendations. Use paper trading until the process is consistently followed.</p>
+    <p className="intraday-disclaimer">The ₹1,500 daily profit figure is an aspiration, not a forecast or guarantee. Moneycontrol prices may be delayed or unavailable; 'LIVE' is only a freshness indicator based on the returned timestamp and market state, not an exchange guarantee. Estimates use previous close and are never treated as live prices or trade signals. Verify the same NSE quote in Groww before entry. This module does not place orders. Candidate names are a scan list, not recommendations. Use paper trading first.</p>
   </section>;
 }
