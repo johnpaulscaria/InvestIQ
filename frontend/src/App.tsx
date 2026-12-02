@@ -105,7 +105,7 @@ export default function App() {
   async function resetPassword() {
     if (!supabase || !email.trim()) { setAuthError('Enter your email address first.'); return; }
     setAuthBusy(true); setAuthError(''); setNotice('');
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin });
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.href });
     if (error) setAuthError(error.message);
     else setNotice('If an account exists for that email, a password reset link has been sent.');
     setAuthBusy(false);
