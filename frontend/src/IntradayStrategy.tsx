@@ -37,6 +37,24 @@ export default function IntradayStrategy() {
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [quoteUpdated, setQuoteUpdated] = useState('');
   const [growwPrice, setGrowwPrice] = useState('');
+  const [historyScan, setHistoryScan] = useState<any>(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState('');
+  const [historyStatus, setHistoryStatus] = useState<any>(null);
+  const runHistoricalScan = async () => {
+    if (!supabase) { setHistoryError('InvestIQ database connection is unavailable.'); return; }
+    setHistoryLoading(true); setHistoryError('');
+    try {
+      const { data, error } = await supabase.functions.invoke('groww-market-data', { body: { action: 'scan' } });
+      if (error) throw error;
+      if (!data?.configured) { setHistoryStatus(data); setHistoryScan(null); return; }
+      if (data?.error) throw new Error(data.error);
+      setHistoryScan(data); setHistoryStatus({ configured: true });
+    } catch (error) {
+      setHistoryError(error instanceof Error ? error.message : 'Historical market scan failed.');
+    } finally { setHistoryLoading(false); }
+  };
+
 
   const refreshQuotes = async () => {
     if (!supabase) { setQuoteErrors(['Market-data connection is not configured.']); return; }
@@ -107,6 +125,30 @@ export default function IntradayStrategy() {
       <div><p className="eyebrow">ACTIVE ANALYSIS CONFIGURATION</p><h3>Intraday + short-term scanner</h3><p className="muted">Both same-day trades and 2–10 trading-day setups are enabled. Scan scope: broad, liquid NSE shares.</p></div>
       <div className="intraday-config-pills"><span>₹10,000 trading pool</span><span>2 recommendations maximum</span><span>1 Core + 1 Flexible</span><span>Intraday + 2–10 days</span><span>Broad liquid NSE universe</span></div>
       <p className="intraday-hint">The current Moneycontrol connector supplies quote/day-summary fields for the existing watchlist, not a verified broad-universe 1-minute/5-minute candle feed. Until that feed is connected, the scanner must not invent a ranked top 5 or exact buy/sell levels. Missing candle data = WAIT.</p>
+
+      <p className="intraday-hint">Historical scanner: 365 calendar days of daily candles, 45 days of 5-minute candles (for the top 20 daily candidates), and 7 days of 1-minute refinement (for the top 5 intraday candidates). This requires an authorized Groww API data subscription and access token.</p>
+      <div className="history-scan-actions">
+        <button type="button" className="intraday-refresh" onClick={() => void runHistoricalScan()} disabled={historyLoading}>{historyLoading ? 'Scanning historical candles…' : 'Run historical NSE scan'}</button>
+        <span className="muted">50 liquid NSE candidates · read-only · no orders</span>
+      </div>
+      {historyStatus && !historyStatus.configured && <p className="intraday-warning">Groww historical data is not connected. The connector is deployed, but it needs GROWW_ACCESS_TOKEN in Supabase Edge Function secrets. Groww advertises its API data plan at ₹499 + taxes/month; no subscription has been purchased or activated.</p>}
+      {historyError && <p className="intraday-warning">{historyError}</p>}
+      {historyScan && <div className="history-scan-results">
+        <div className="history-coverage">
+          <strong>Data coverage</strong>
+          <span>{historyScan.dataCoverage?.dailyStocks ?? 0}/50 daily histories</span>
+          <span>{historyScan.dataCoverage?.fiveMinuteStocks ?? 0}/20 five-minute histories</span>
+          <span>{historyScan.dataCoverage?.oneMinuteStocks ?? 0}/5 one-minute histories</span>
+          <small>Fetched {new Date(historyScan.fetchedAt).toLocaleString('en-IN')}</small>
+        </div>
+        <h4>Top 5 · Intraday</h4>
+        {(historyScan.intradayTop ?? []).map((item: any, index: number) => <div className="history-result-row" key={'i'+item.symbol}><strong>{index+1}. {item.symbol}</strong><span>Score {item.score}/100</span><span>{item.pattern}</span><small>VWAP {item.vwap ? rupees(item.vwap) : 'Unavailable'} · Volume {Number(item.volumeRatio ?? 0).toFixed(2)}× average</small></div>)}
+        <h4>Top 5 · 2–10 day watchlist</h4>
+        {(historyScan.dailyTop ?? []).map((item: any, index: number) => <div className="history-result-row" key={'d'+item.symbol}><strong>{index+1}. {item.symbol}</strong><span>Score {item.score}/100</span><span>{item.pattern}</span><small>20-day momentum {Number(item.momentum20d ?? 0).toFixed(2)}% · RSI {Number(item.rsi14 ?? 0).toFixed(1)} · Volume {Number(item.volumeRatio ?? 0).toFixed(2)}×</small></div>)}
+        <h4>Maximum 2 trade ideas</h4>
+        {(historyScan.recommendations ?? []).map((item: any) => <div className="history-result-row" key={item.symbol+item.slot}><strong>{item.slot} · {item.symbol} · {item.horizon}</strong><span>{item.action}</span><span>{item.pattern}</span><small>Reference {item.entryTrigger ? rupees(item.entryTrigger) : 'Unavailable'} · Stop {item.stopLoss ? rupees(item.stopLoss) : 'Unavailable'} · T1 {item.target1 ? rupees(item.target1) : '—'} · T2 {item.target2 ? rupees(item.target2) : '—'} · Qty {item.quantity}</small><small>Quote age: {item.quoteAgeMinutes === null ? 'unknown' : Number(item.quoteAgeMinutes).toFixed(1)+' min'} · {item.stopBasis}</small></div>)}
+        <p className="intraday-hint">These are rule-based research ranks, not probabilities or guaranteed trades. If quote timestamps are stale, candles are missing, or the signal is weak, the action must remain WAIT. Verify the price on Groww before any decision.</p>
+      </div>
     </div>
     <div className="intraday-rules">
       <div><small>Trading pool</small><strong>₹10,000 starting</strong></div>
