@@ -7,10 +7,12 @@ InvestIQ is a private, free-first Indian equity research and portfolio workspace
 - Private NSE stock research dashboard using TejHQ's free, keyless end-of-day OHLCV endpoint for personal research.
 - Curated NSE watch universe plus symbol lookup.
 - Technical observations: 20/50/200-day simple moving averages, RSI(14), MACD, volume comparison, 20-session support/resistance and basic candle-pattern candidates.
-- Transparent rule-based signal labels (BUY-WATCH, WATCH, CAUTION), reasons, and illustrative stop/target references.
+- Transparent rule-based signal labels (BUY-WATCH, WATCH, CAUTION), reasons, and predefined pullback/breakout watch zones, stop references, 2R/3R targets and invalidation levels.
+- Per-stock technical study notes and a fundamental due-diligence checklist. Company-specific financial ratios are not yet fetched automatically.
+- Moneycontrol links for market overview and stock-specific research discovery; Moneycontrol content is not scraped or republished.
 - Price chart and data-session timestamp.
 - Moneycontrol market page as an external research reference only; no Moneycontrol scraping or content extraction.
-- No broker connection, live intraday feed, or order execution.
+- No broker connection, live intraday feed, or order execution. The price plans use end-of-day data and must not be treated as live trading calls.
 
 ## Market data limitations
 - The free TejHQ keyless endpoint supplies end-of-day OHLCV data, not live intraday prices. Data is generally ready the next morning after a trading session.
