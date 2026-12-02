@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Activity, ArrowDownRight, ArrowUpRight, BarChart3, ExternalLink, RefreshCw, Search, ShieldCheck, TrendingUp } from 'lucide-react';
+import { Activity, ArrowDownRight, ArrowUpRight, BarChart3, BookOpen, ExternalLink, RefreshCw, Search, ShieldCheck, TrendingUp } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import './Research.css';
 
@@ -117,6 +117,18 @@ export default function Research() {
   const chartData = current?.candles.slice(-90).map(c => ({ ...c, day: c.date.slice(5), sma20: undefined })) ?? [];
   const latestChange = current?.previous ? current.latest.close - current.previous.close : 0;
   const changePct = current?.previous ? latestChange / current.previous.close * 100 : 0;
+  const tradePlan = current ? (() => {
+    const price = current.latest.close;
+    const entryLow = Math.min(current.sma20, price) * 0.995;
+    const entryHigh = Math.max(current.sma20, price) * 1.005;
+    const breakoutTrigger = current.resistance * 1.003;
+    const supportFloor = Math.min(current.support, current.sma50 || current.support);
+    const riskPerShare = Math.max(price * 0.025, price - supportFloor, price * 0.015);
+    const stop = Math.max(0.01, Math.min(entryLow, price) - riskPerShare);
+    const risk = Math.max(0.01, entryHigh - stop);
+    return { entryLow, entryHigh, breakoutTrigger, stop, target1: entryHigh + risk * 2, target2: entryHigh + risk * 3, riskReward: 2 };
+  })() : null;
+  const moneycontrolSearch = current ? `https://www.google.com/search?q=site%3Amoneycontrol.com+${encodeURIComponent(current.symbol + " share price results analysis")}` : "https://www.moneycontrol.com/stocksmarketsindia/";
 
   return <section className="research-wrap">
     <div className="research-heading">
@@ -147,12 +159,31 @@ export default function Research() {
           <div className="chart-box"><ResponsiveContainer width="100%" height={230}><AreaChart data={chartData}><defs><linearGradient id="priceFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#43d6a0" stopOpacity={0.28}/><stop offset="100%" stopColor="#43d6a0" stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="#263448" strokeDasharray="3 3"/><XAxis dataKey="day" tick={{fill:'#8292a8',fontSize:10}} minTickGap={28}/><YAxis domain={['auto','auto']} tick={{fill:'#8292a8',fontSize:10}} width={58} tickFormatter={v => Number(v).toLocaleString('en-IN')}/><Tooltip contentStyle={{background:'#111a29',border:'1px solid #35445a',borderRadius:8,color:'#e8edf5'}} formatter={(v) => money(Number(v))}/><Area type="monotone" dataKey="close" stroke="#43d6a0" strokeWidth={2} fill="url(#priceFill)" dot={false}/></AreaChart></ResponsiveContainer></div>
           <div className="indicator-grid"><div><small>RSI (14)</small><strong>{current.rsi.toFixed(1)}</strong><span>{current.rsi > 70 ? 'Overbought zone' : current.rsi < 30 ? 'Oversold zone' : 'Neutral momentum'}</span></div><div><small>MACD</small><strong className={current.macd >= current.signal ? 'positive' : 'negative'}>{current.macd.toFixed(2)}</strong><span>{current.macd >= current.signal ? 'Above signal' : 'Below signal'}</span></div><div><small>SMA 20 / 50</small><strong>{money(current.sma20)}</strong><span>50-day: {money(current.sma50)}</span></div><div><small>SMA 200</small><strong>{current.sma200 ? money(current.sma200) : 'Not available'}</strong><span>{current.sma200 && current.latest.close > current.sma200 ? 'Above long trend' : 'Long trend check'}</span></div></div>
           <div className="pattern-box"><div><BarChart3 size={16}/><strong>Pattern check</strong></div><p>{current.pattern}</p><small>20-session support: {money(current.support)} · Resistance: {money(current.resistance)}</small></div>
-          <div className="risk-grid"><div><small>Indicative stop reference</small><strong className="negative">{money(current.stop)}</strong></div><div><small>2R target reference</small><strong className="positive">{money(current.target)}</strong></div></div>
+          <section className="trade-plan">
+            <div className="trade-plan-head"><div><span className="eyebrow">PREDEFINED PRICE PLAN</span><h4>{current.verdict === 'BUY-WATCH' ? 'Potential bullish setup' : current.verdict === 'WATCH' ? 'Wait for confirmation' : 'No entry setup currently'}</h4></div><span className="plan-tag">EOD-based · Not live</span></div>
+            <div className="plan-grid">
+              <div><small>Pullback watch zone</small><strong>{money(tradePlan!.entryLow)} – {money(tradePlan!.entryHigh)}</strong></div>
+              <div><small>Breakout confirmation</small><strong>{money(tradePlan!.breakoutTrigger)}</strong></div>
+              <div><small>Risk exit / stop reference</small><strong className="negative">{money(tradePlan!.stop)}</strong></div>
+              <div><small>Target 1 (2R)</small><strong className="positive">{money(tradePlan!.target1)}</strong></div>
+              <div><small>Target 2 (3R)</small><strong className="positive">{money(tradePlan!.target2)}</strong></div>
+              <div><small>Setup invalidation</small><strong>Daily close below {money(tradePlan!.stop)}</strong></div>
+            </div>
+            <p className="plan-explanation">{current.verdict === 'BUY-WATCH' ? 'The technical score is constructive, but wait for price to enter the pullback zone or close above the breakout trigger with convincing volume. Do not chase a sharp gap-up.' : current.verdict === 'WATCH' ? 'The indicators are mixed. Keep this stock on the watchlist and wait for price to reclaim its short-term trend with stronger volume before considering an entry.' : 'The current technical structure is weak. Avoid treating the calculated levels as a buy signal; wait for trend and momentum to improve.'} Levels are formula-based planning references from the latest daily candle, not guaranteed support or future prices.</p>
+          </section>
           <div className="reasons-box"><strong>Why this signal?</strong>{current.reasons.map(r => <p key={r}><span>•</span>{r}</p>)}</div>
-          <a className="moneycontrol-link" href="https://www.moneycontrol.com/stocksmarketsindia/" target="_blank" rel="noreferrer">Open Moneycontrol market research <ExternalLink size={14}/></a>
+          <section className="study-box">
+            <div className="study-heading"><div><span className="eyebrow">DEEP-DIVE STUDY NOTES</span><h4>How to evaluate {current.symbol}</h4></div><BookOpen size={16}/></div>
+            <div className="study-columns">
+              <div><strong>Technical study</strong><p><b>Trend:</b> Compare price with 20, 50 and 200-day averages. A rising 20 above a rising 50 is generally healthier than a price-only crossover.</p><p><b>Momentum:</b> RSI around 50–65 can indicate positive momentum; above 70 may mean an extended move. Confirm MACD direction rather than using either indicator alone.</p><p><b>Price levels:</b> Support is an area where buyers previously appeared; resistance is an area where sellers previously appeared. They are zones, not exact guarantees.</p></div>
+              <div><strong>Fundamental study checklist</strong><p>Before investing, review 3–5 years of sales and profit growth, operating margins, debt/equity, cash-flow conversion, return on capital, promoter pledging, and recent quarterly guidance.</p><p>Compare P/E, P/B or EV/EBITDA with the company's own history and listed peers. A low valuation alone does not make a stock cheap.</p><p>Read the latest results, investor presentation, exchange announcements and auditor remarks before forming a long-term view.</p></div>
+            </div>
+            <a className="moneycontrol-link" href={moneycontrolSearch} target="_blank" rel="noreferrer">Find {current.symbol} research on Moneycontrol <ExternalLink size={14}/></a>
+            <a className="moneycontrol-link" href="https://www.moneycontrol.com/stocksmarketsindia/" target="_blank" rel="noreferrer">Open Moneycontrol market dashboard <ExternalLink size={14}/></a>
+          </section>
         </> : <div className="research-empty"><TrendingUp size={26}/><p>Choose a stock to inspect its technical setup.</p></div>}
       </div>
     </div>
-    <p className="research-disclaimer">Signals are rule-based technical observations, not personalised financial advice or guaranteed buy/sell calls. Stop and target levels are illustrative calculations, not trade instructions. Prices are end-of-day and may be unadjusted for corporate actions.</p>
+    <p className="research-disclaimer">Signals and price plans are educational research aids, not personalised financial advice or guaranteed buy/sell calls. Entry, stop and target levels are formula-based references from end-of-day data; they can fail, and are not trade instructions. Prices may be unadjusted for corporate actions. Verify live prices, liquidity, results and company disclosures before acting.</p>
   </section>;
 }
