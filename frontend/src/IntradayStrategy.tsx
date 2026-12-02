@@ -22,6 +22,8 @@ const numberValue = (v: string) => Math.max(0, Number(v) || 0);
 export default function IntradayStrategy() {
   const [capital, setCapital] = useState(() => typeof window === 'undefined' ? '10000' : (window.localStorage.getItem('investiq-trading-pool') || '10000'));
   const [slot, setSlot] = useState<'CORE'|'FLEX'>('CORE');
+  const [analysisMode] = useState<'BOTH'>('BOTH');
+  const [scanUniverse] = useState<'BROAD_NSE'>('BROAD_NSE');
   useEffect(() => { window.localStorage.setItem('investiq-trading-pool', capital); }, [capital]);
   const [entry, setEntry] = useState('');
   const [stop, setStop] = useState('');
@@ -100,6 +102,11 @@ export default function IntradayStrategy() {
       <div className="market-feed-foot"><span>Source: Moneycontrol · Last fetch: {quoteUpdated ? new Date(quoteUpdated).toLocaleTimeString('en-IN') : 'Not yet successful'}</span><a href="https://www.moneycontrol.com/stocksmarketsindia/" target="_blank" rel="noreferrer">Open Moneycontrol</a></div>
       {quoteErrors.length > 0 && <p className="intraday-warning">Some prices could not be retrieved: {quoteErrors.slice(0, 3).join(' · ')}</p>}
       <p className="intraday-hint">Any estimate is explicitly labelled and uses the last available previous-close value only. Estimates and stale prices are not valid entry signals. If no value is returned, InvestIQ shows unavailable instead of inventing a price.</p>
+    </div>
+    <div className="intraday-config-panel">
+      <div><p className="eyebrow">ACTIVE ANALYSIS CONFIGURATION</p><h3>Intraday + short-term scanner</h3><p className="muted">Both same-day trades and 2–10 trading-day setups are enabled. Scan scope: broad, liquid NSE shares.</p></div>
+      <div className="intraday-config-pills"><span>₹10,000 trading pool</span><span>2 recommendations maximum</span><span>1 Core + 1 Flexible</span><span>Intraday + 2–10 days</span><span>Broad liquid NSE universe</span></div>
+      <p className="intraday-hint">The current Moneycontrol connector supplies quote/day-summary fields for the existing watchlist, not a verified broad-universe 1-minute/5-minute candle feed. Until that feed is connected, the scanner must not invent a ranked top 5 or exact buy/sell levels. Missing candle data = WAIT.</p>
     </div>
     <div className="intraday-rules">
       <div><small>Trading pool</small><strong>₹10,000 starting</strong></div>
