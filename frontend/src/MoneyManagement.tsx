@@ -35,12 +35,13 @@ export default function MoneyManagement({ userId }: { userId: string }) {
   useEffect(() => { localStorage.setItem(keyFor(userId), JSON.stringify(data)); }, [data, userId]);
   useEffect(() => {
     if (!supabase) { setSmsTransactions([]); return; }
+    const client = supabase;
     let cancelled = false;
     setSmsLoading(true);
     Promise.all([
-      supabase.from('money_transactions').select('id,amount,merchant,category,direction,occurred_at,bank_code')
+      client.from('money_transactions').select('id,amount,merchant,category,direction,occurred_at,bank_code')
         .eq('user_id', userId).order('occurred_at', { ascending: false }).limit(5000),
-      supabase.from('money_bank_accounts').select('bank_code,bank_name,opening_balance,opening_balance_date').eq('user_id', userId)
+      client.from('money_bank_accounts').select('bank_code,bank_name,opening_balance,opening_balance_date').eq('user_id', userId)
     ]).then(async ([txResult, accountResult]) => {
       if (cancelled) return;
       setSmsTransactions(txResult.error ? [] : (txResult.data ?? []) as SmsTransaction[]);
@@ -54,9 +55,9 @@ export default function MoneyManagement({ userId }: { userId: string }) {
         const missingAccounts = defaults.filter(account => !existingCodes.has(account.bank_code as BankCode));
         if (missingAccounts.length) {
           // Seed only missing accounts; never overwrite a balance the user has already saved.
-          const saved = await supabase.from('money_bank_accounts').upsert(missingAccounts, { onConflict: 'user_id,bank_code' });
+          const saved = await client.from('money_bank_accounts').upsert(missingAccounts, { onConflict: 'user_id,bank_code' });
           if (!saved.error) {
-            const refreshed = await supabase.from('money_bank_accounts').select('bank_code,bank_name,opening_balance,opening_balance_date').eq('user_id', userId);
+            const refreshed = await client.from('money_bank_accounts').select('bank_code,bank_name,opening_balance,opening_balance_date').eq('user_id', userId);
             accounts = (refreshed.data ?? []) as BankAccount[];
           }
         }
