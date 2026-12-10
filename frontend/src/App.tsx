@@ -45,7 +45,7 @@ export default function App() {
   const [watchSymbol, setWatchSymbol] = useState('');
   const [watchExchange, setWatchExchange] = useState<'NSE' | 'BSE'>('NSE');
   const [activeModule, setActiveModule] = useState<'home' | 'investments' | 'money'>('money');
-  const [smsSummary, setSmsSummary] = useState({ income: 0, expenses: 0 });
+  const [smsSummary, setSmsSummary] = useState({ income: 0, expenses: 0, investments: 0 });
 
   useEffect(() => {
     if (!supabase) { setAuthReady(true); return; }
@@ -88,15 +88,16 @@ export default function App() {
   }, [user]);
 
   useEffect(() => {
-    if (!supabase || !user) { setSmsSummary({ income: 0, expenses: 0 }); return; }
+    if (!supabase || !user) { setSmsSummary({ income: 0, expenses: 0, investments: 0 }); return; }
     let cancelled = false;
-    supabase.from('money_transactions').select('amount,direction').eq('user_id', user.id).limit(5000)
+    supabase.from('money_transactions').select('amount,direction,category').eq('user_id', user.id).limit(5000)
       .then(({ data, error }) => {
         if (cancelled || error) return;
         const rows = data ?? [];
         setSmsSummary({
           income: rows.filter(x => x.direction === 'INCOME').reduce((s,x) => s + Number(x.amount), 0),
-          expenses: rows.filter(x => x.direction === 'EXPENSE').reduce((s,x) => s + Number(x.amount), 0)
+          expenses: rows.filter(x => x.direction === 'EXPENSE' && x.category !== 'Investment').reduce((s,x) => s + Number(x.amount), 0),
+          investments: rows.filter(x => x.direction === 'EXPENSE' && x.category === 'Investment').reduce((s,x) => s + Number(x.amount), 0)
         });
       });
     return () => { cancelled = true; };
@@ -223,7 +224,8 @@ export default function App() {
           <article><small>Investment value</small><strong>{money(referenceValue)}</strong><span className="metric-caption">Manual reference prices</span></article>
           <article><small>Invested in portfolio</small><strong>{money(invested)}</strong><span className="metric-caption">{holdings.length} equity holdings</span></article>
           <article><small>Money income recorded</small><strong>{money(getMoneySummary(user.id).income + smsSummary.income)}</strong><span className="metric-caption">Money Management module</span></article>
-          <article><small>Money expenses recorded</small><strong>{money(getMoneySummary(user.id).expenses + smsSummary.expenses)}</strong><span className="metric-caption">Money Management module</span></article>
+          <article><small>Money expenses recorded</small><strong>{money(getMoneySummary(user.id).expenses + smsSummary.expenses)}</strong><span className="metric-caption">Excludes investments</span></article>
+          <article><small>Investments detected</small><strong>{money(smsSummary.investments)}</strong><span className="metric-caption">SIP and mutual fund debits</span></article>
         </div>
         <div className="home-module-grid">
           <button className="module-card" onClick={() => setActiveModule('investments')}><span className="card-icon"><BarChart3 size={21}/></span><h2>Investment &amp; Market Analysis</h2><p>Portfolio, holdings, watchlist, research and intraday strategy. Investment records remain in their existing workspace.</p></button>
