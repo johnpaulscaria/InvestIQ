@@ -39,12 +39,12 @@ object SupabaseSync {
     suspend fun sync(context: Context, transactions: List<Transaction>): Int = withContext(Dispatchers.IO) {
         if (transactions.isEmpty()) return@withContext 0
         val p = prefs(context)
-        val userId = p.getString("user_id", null) ?: error("Sign in to InvestIQ first.")
+        val userId = p.getString("user_id", null) ?: error("Sign in to UnderstandMoney first.")
         val rows = JSONArray()
         transactions.forEach { tx ->
             rows.put(JSONObject().put("user_id", userId).put("fingerprint", tx.fingerprint)
                 .put("amount", tx.amount).put("merchant", tx.merchant).put("category", tx.category)
-                .put("direction", tx.direction).put("occurred_at", Instant.ofEpochMilli(tx.occurredAt).toString())
+                .put("direction", tx.direction).put("bank_code", tx.bankCode).put("occurred_at", Instant.ofEpochMilli(tx.occurredAt).toString())
                 .put("source", "sms"))
         }
         var token = validAccessToken(context)
@@ -94,7 +94,7 @@ object SupabaseSync {
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) error("InvestIQ sync failed ($code): $response")
+            if (code !in 200..299) error("UnderstandMoney sync failed ($code): $response")
             response
         } finally { connection.disconnect() }
     }
