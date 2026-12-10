@@ -68,11 +68,13 @@ export default function MoneyManagement({ userId }: { userId: string }) {
   }, [userId]);
   const summary = useMemo(() => {
     const localIncome = data.transactions.filter(x => x.type === 'income').reduce((s,x) => s + x.amount, 0);
-    const localExpenses = data.transactions.filter(x => x.type === 'expense').reduce((s,x) => s + x.amount, 0);
+    const localExpenses = data.transactions.filter(x => x.type === 'expense' && x.category !== 'Investment').reduce((s,x) => s + x.amount, 0);
+    const localInvestments = data.transactions.filter(x => x.type === 'expense' && x.category === 'Investment').reduce((s,x) => s + x.amount, 0);
     const smsIncome = smsTransactions.filter(x => x.direction === 'INCOME').reduce((s,x) => s + Number(x.amount), 0);
-    const smsExpenses = smsTransactions.filter(x => x.direction === 'EXPENSE').reduce((s,x) => s + Number(x.amount), 0);
-    return { income: localIncome + smsIncome, expenses: localExpenses + smsExpenses,
-      balance: localIncome - localExpenses + smsIncome - smsExpenses, transactions: data.transactions.length + smsTransactions.length };
+    const smsExpenses = smsTransactions.filter(x => x.direction === 'EXPENSE' && x.category !== 'Investment').reduce((s,x) => s + Number(x.amount), 0);
+    const smsInvestments = smsTransactions.filter(x => x.direction === 'EXPENSE' && x.category === 'Investment').reduce((s,x) => s + Number(x.amount), 0);
+    return { income: localIncome + smsIncome, expenses: localExpenses + smsExpenses, investments: localInvestments + smsInvestments,
+      balance: localIncome - localExpenses - localInvestments + smsIncome - smsExpenses - smsInvestments, transactions: data.transactions.length + smsTransactions.length };
   }, [data, smsTransactions, userId]);
   const bankBalance = (code: BankCode) => {
     const account = bankAccounts.find(a => a.bank_code === code);
@@ -119,7 +121,8 @@ export default function MoneyManagement({ userId }: { userId: string }) {
     {section === 'overview' && <>
       <div className="metrics money-metrics">
         <article><small>Total income recorded</small><strong className="positive">{fmt(summary.income)}</strong><span className="metric-caption">All recorded income</span></article>
-        <article><small>Total expenses recorded</small><strong className="negative">{fmt(summary.expenses)}</strong><span className="metric-caption">All recorded spending</span></article>
+        <article><small>Total expenses recorded</small><strong className="negative">{fmt(summary.expenses)}</strong><span className="metric-caption">Excludes investments</span></article>
+        <article><small>Investments detected</small><strong>{fmt(summary.investments)}</strong><span className="metric-caption">SIP and mutual fund debits</span></article>
         <article><small>Net cash flow</small><strong>{fmt(summary.balance)}</strong><span className="metric-caption">Income minus expenses</span></article>
         <article><small>Transactions</small><strong>{summary.transactions}</strong><span className="metric-caption">Recorded entries</span></article>
       </div>
@@ -140,7 +143,7 @@ export default function MoneyManagement({ userId }: { userId: string }) {
         <p className="local-note">Only SMS transactions confidently identified as SIB or Federal Bank change these balances. Unidentified alerts stay unassigned; reconcile with your bank statement.</p>
       </section>
       <div className="money-grid"><section className="panel"><div className="panel-heading"><div><h2>Recent transactions</h2><p className="muted">Your latest income and expenses.</p></div><button className="secondary" onClick={() => setSection('transactions')}>View all</button></div>
-        {smsTransactions.slice(0,5).map(t => <div className="money-row" key={'sms-'+t.id}><span className={'money-icon '+(t.direction === 'INCOME' ? 'income' : 'expense')}>{t.direction === 'INCOME' ? <ArrowDownLeft size={17}/> : <ArrowUpRight size={17}/>}</span><div className="money-row-main"><strong>{t.merchant}</strong><small>{t.category} · {new Date(t.occurred_at).toLocaleDateString('en-IN')} · {t.bank_code ?? 'Bank not identified'} · SMS</small></div><b className={t.direction === 'INCOME' ? 'positive' : 'negative'}>{t.direction === 'INCOME' ? '+' : '−'}{fmt(Number(t.amount))}</b></div>)}
+        {smsTransactions.slice(0,5).map(t => <div className="money-row" key={'sms-'+t.id}><span className={'money-icon '+(t.category === 'Investment' ? 'investment' : t.direction === 'INCOME' ? 'income' : 'expense')}>{t.category === 'Investment' ? <PiggyBank size={17}/> : t.direction === 'INCOME' ? <ArrowDownLeft size={17}/> : <ArrowUpRight size={17}/>}</span><div className="money-row-main"><strong>{t.merchant}</strong><small>{t.category} · {new Date(t.occurred_at).toLocaleDateString('en-IN')} · {t.bank_code ?? 'Bank not identified'} · SMS</small></div><b className={t.direction === 'INCOME' ? 'positive' : 'negative'}>{t.direction === 'INCOME' ? '+' : '−'}{fmt(Number(t.amount))}</b></div>)}
         {data.transactions.slice(0,5).map(t => <div className="money-row" key={t.id}><span className={'money-icon '+t.type}>{t.type === 'income' ? <ArrowDownLeft size={17}/> : <ArrowUpRight size={17}/>}</span><div className="money-row-main"><strong>{t.title}</strong><small>{t.category} · {t.date}</small></div><b className={t.type === 'income' ? 'positive' : 'negative'}>{t.type === 'income' ? '+' : '−'}{fmt(t.amount)}</b></div>)}
         {smsLoading && <p className="muted">Loading phone transactions…</p>}
         {!data.transactions.length && !smsTransactions.length && <p className="muted">No transactions yet. Add your first entry or connect the Android app.</p>}
