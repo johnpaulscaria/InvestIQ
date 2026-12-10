@@ -6,6 +6,8 @@ import { isSupabaseConfigured, supabase } from './lib/supabase';
 import './styles.css';
 import Research from './Research';
 import IntradayStrategy from './IntradayStrategy';
+import MoneyManagement, { getMoneySummary } from './MoneyManagement';
+import { BarChart3, Home, WalletCards } from 'lucide-react';
 
 type Portfolio = { id: string; name: string };
 type Holding = {
@@ -42,6 +44,7 @@ export default function App() {
   const [holdingForm, setHoldingForm] = useState<HoldingForm>(emptyHolding);
   const [watchSymbol, setWatchSymbol] = useState('');
   const [watchExchange, setWatchExchange] = useState<'NSE' | 'BSE'>('NSE');
+  const [activeModule, setActiveModule] = useState<'home' | 'investments' | 'money'>('home');
 
   useEffect(() => {
     if (!supabase) { setAuthReady(true); return; }
@@ -193,6 +196,25 @@ export default function App() {
   return (
     <main className="dashboard">
       <header className="topbar"><div><div className="logo">Invest<span>IQ</span></div><small>INDIA · PERSONAL INVESTMENT DESK</small></div><div className="user-menu"><span>{user.email}</span><button className="secondary" onClick={signOut}><LogOut size={15}/> Sign out</button></div></header>
+      <nav className="module-nav">
+        <button className={activeModule === 'home' ? 'active' : ''} onClick={() => setActiveModule('home')}><Home size={15}/> Home overview</button>
+        <button className={activeModule === 'investments' ? 'active' : ''} onClick={() => setActiveModule('investments')}><BarChart3 size={15}/> Investment &amp; Market Analysis</button>
+        <button className={activeModule === 'money' ? 'active' : ''} onClick={() => setActiveModule('money')}><WalletCards size={15}/> Money Management</button>
+      </nav>
+      {activeModule === 'home' && <section className="module-home">
+        <p className="eyebrow">YOUR FINANCIAL COMMAND CENTRE</p><h1>Overview</h1><p className="muted">A single home view across your separate financial workspaces. Open a module to manage its details.</p>
+        <div className="metrics">
+          <article><small>Investment value</small><strong>{money(referenceValue)}</strong><span className="metric-caption">Manual reference prices</span></article>
+          <article><small>Invested in portfolio</small><strong>{money(invested)}</strong><span className="metric-caption">{holdings.length} equity holdings</span></article>
+          <article><small>Money income recorded</small><strong>{money(getMoneySummary(user.id).income)}</strong><span className="metric-caption">Money Management module</span></article>
+          <article><small>Money expenses recorded</small><strong>{money(getMoneySummary(user.id).expenses)}</strong><span className="metric-caption">Money Management module</span></article>
+        </div>
+        <div className="home-module-grid">
+          <button className="module-card" onClick={() => setActiveModule('investments')}><span className="card-icon"><BarChart3 size={21}/></span><h2>Investment &amp; Market Analysis</h2><p>Portfolio, holdings, watchlist, research and intraday strategy. Investment records remain in their existing workspace.</p></button>
+          <button className="module-card" onClick={() => setActiveModule('money')}><span className="card-icon"><WalletCards size={21}/></span><h2>Money Management</h2><p>Income, expenses, transactions, monthly budgets and savings goals. Managed independently from your investment portfolio.</p></button>
+        </div>
+      </section>}
+      {activeModule === 'investments' && <>
       <section className="intro"><div><p className="eyebrow">YOUR PRIVATE WORKSPACE</p><h1>{portfolio?.name ?? 'Your investment desk'}</h1><p className="muted">A clear view of your manually maintained Indian equity portfolio.</p></div><button className="primary" onClick={() => setShowHoldingForm(v => !v)}><Plus size={16}/> Add holding</button></section>
       <div className="privacy-banner"><ShieldCheck size={17}/><span><strong>Private portfolio</strong> · Only your signed-in account can access these records.</span></div>
       {actionError && <div className="error-banner">{actionError}</div>}
@@ -226,6 +248,9 @@ export default function App() {
         <div className="watch-items">{watchlist.map(item => <div className="watch-item" key={item.id}><span><strong>{item.symbol}</strong><small>{item.exchange}</small></span><button className="icon-button danger" aria-label={'Remove ' + item.symbol} onClick={() => deleteWatchItem(item.id)}><Trash2 size={14}/></button></div>)}{watchlist.length === 0 && <p className="muted">Your watchlist is empty.</p>}</div>
       </section>
       <footer>InvestIQ · Educational tracking tool, not investment advice · No live market data or broker trading is connected.</footer>
+      </>}
+      {activeModule === 'money' && <MoneyManagement userId={user.id}/>}
+
     </main>
   );
 }
