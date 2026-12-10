@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
                 var email by remember { mutableStateOf(account) }
                 var password by remember { mutableStateOf("") }
                 var busy by remember { mutableStateOf(false) }
-                var status by remember { mutableStateOf(if (account.isBlank()) "Sign in to sync transactions to your InvestIQ website." else "Connected as $account") }
+                var status by remember { mutableStateOf(if (account.isBlank()) "Sign in to sync transactions to your UnderstandMoney website." else "Connected as $account") }
                 val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
                 val spent = rows.filter { it.direction == "EXPENSE" }.sumOf { it.amount }
                 val income = rows.filter { it.direction == "INCOME" }.sumOf { it.amount }
@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
                 Scaffold { pad ->
                     LazyColumn(Modifier.fillMaxSize().padding(pad).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         item {
-                            Text("InvestIQ Money", style = MaterialTheme.typography.headlineMedium)
+                            Text("UnderstandMoney", style = MaterialTheme.typography.headlineMedium)
                             Text("Private • SMS processed on this phone • INR", color = MaterialTheme.colorScheme.primary)
                         }
                         item {
@@ -56,9 +56,9 @@ class MainActivity : ComponentActivity() {
                         }
                         item {
                             Card { Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Connect to InvestIQ", style = MaterialTheme.typography.titleLarge)
+                                Text("Connect to UnderstandMoney", style = MaterialTheme.typography.titleLarge)
                                 if (account.isBlank()) {
-                                    OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("InvestIQ email") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                    OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("UnderstandMoney email") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                                     OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("Password") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                                     Button(enabled = !busy && email.isNotBlank() && password.isNotBlank(), onClick = {
                                         busy = true
@@ -114,7 +114,7 @@ class MainActivity : ComponentActivity() {
                         }
                         item {
                             Text("Privacy", style = MaterialTheme.typography.titleLarge)
-                            Text("Only extracted transaction fields are synced after you sign in. SMS text, OTPs and contacts are never sent to InvestIQ. Review detected transactions because bank alert formats vary.", style = MaterialTheme.typography.bodySmall)
+                            Text("Only extracted transaction fields are synced after you sign in. SMS text, OTPs and contacts are never sent to UnderstandMoney. Review detected transactions because bank alert formats vary.", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
