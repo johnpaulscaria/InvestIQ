@@ -133,6 +133,25 @@ export default function IntradayStrategy() {
     return { funds, allocation, riskBudget, dailyLimit, e, s, perShare, shares, risk, target1, target2, lossUsed, remaining: Math.max(0, dailyLimit - lossUsed), trades, valid: funds > 0 && e > 0 && s > 0 && perShare > 0, blocked: lossUsed >= dailyLimit || trades >= 2 };
   }, [capital, entry, stop, dailyPnl, tradesTaken, direction, slot]);
 
+  const decision = useMemo(() => {
+    if (!selectedQuote || !quoteFresh || !plan.valid || !plan.shares) {
+      return { label: 'WAIT', detail: 'No actionable signal: a fresh market quote and valid automatic levels are required.', tone: 'wait' };
+    }
+    const price = selectedQuote.price;
+    if (direction === 'BUY') {
+      if (price <= plan.s) return { label: 'STOP LEVEL REACHED', detail: 'The price is at or below the calculated stop. If already in this trade, follow your exit plan; do not open a new position.', tone: 'stop' };
+      if (price >= plan.target2) return { label: 'TARGET 2 REACHED', detail: 'Price has reached the second calculated profit level. Review your position and consider booking the planned profit.', tone: 'sell' };
+      if (price >= plan.target1) return { label: 'TARGET 1 REACHED', detail: 'Price has reached the first calculated profit level. Review partial profit-booking against your plan.', tone: 'sell' };
+      if (price >= plan.e) return { label: 'TRIGGER TOUCHED · CONFIRM', detail: 'Price has crossed the entry trigger. Wait for a candle close above the level with volume confirmation; this is not a confirmed buy by price alone.', tone: 'confirm' };
+      return { label: 'WAIT FOR BUY PRICE', detail: 'Do not enter yet. Wait until price reaches the calculated entry trigger, then confirm candle close and volume.', tone: 'wait' };
+    }
+    if (price >= plan.s) return { label: 'STOP LEVEL REACHED', detail: 'The price is at or above the calculated stop. If already short, follow your exit plan; do not open a new position.', tone: 'stop' };
+    if (price <= plan.target2) return { label: 'TARGET 2 REACHED', detail: 'Price has reached the second calculated profit level. Review your position and consider booking the planned profit.', tone: 'sell' };
+    if (price <= plan.target1) return { label: 'TARGET 1 REACHED', detail: 'Price has reached the first calculated profit level. Review partial profit-booking against your plan.', tone: 'sell' };
+    if (price <= plan.e) return { label: 'TRIGGER TOUCHED · CONFIRM', detail: 'Price has crossed the entry trigger. Confirm candle close and volume before considering a short trade.', tone: 'confirm' };
+    return { label: 'WAIT FOR ENTRY PRICE', detail: 'Wait for price to reach the calculated entry trigger and confirm the setup. No trade yet.', tone: 'wait' };
+  }, [selectedQuote?.price, quoteFresh, plan, direction]);
+
   return <section className="intraday-wrap">
     <div className="intraday-heading"><div><p className="eyebrow">INTRADAY · CASH EQUITY · NSE</p><h2>Intraday trading desk</h2><p className="muted">₹10,000 starting pool · one core pick + one flexible pick · capital compounds after each day.</p></div><span className="intraday-tag">Paper-trade first</span></div>
     <div className="market-feed-panel">
@@ -214,16 +233,25 @@ export default function IntradayStrategy() {
         {priceDifference !== null && <p className="intraday-hint">Moneycontrol vs Groww: {priceDifference >= 0 ? '+' : ''}{rupees(priceDifference)} ({(priceDifference / comparison * 100).toFixed(2)}%). Check timestamps and exchange before using either price.</p>}
         <div className="auto-levels-heading"><strong>Automatic trade levels</strong><button type="button" className="intraday-refresh" onClick={() => setAutoLevels(true)}>Use automatic levels</button></div>
         <p className="intraday-hint">{autoLevelsNote} {autoLevels ? 'You can still edit either value manually.' : 'Manual mode is active; select “Use automatic levels” to recalculate.'}</p>
-        <label>BUY PRICE · entry trigger (₹)<input type="number" min="0" step="0.05" value={entry} onChange={e=>{setAutoLevels(false);setEntry(e.target.value);}} placeholder="Auto-filled from fresh session range"/></label>
-        <label>STOP-LOSS · exit price (₹)<input type="number" min="0" step="0.05" value={stop} onChange={e=>{setAutoLevels(false);setStop(e.target.value);}} placeholder="Auto-filled from fresh session range"/></label>
+        <div className={`auto-decision-card ${decision.tone}`}>
+          <small>WHAT TO DO NOW · RULE-BASED STATUS</small>
+          <strong>{decision.label}</strong>
+          <p>{decision.detail}</p>
+          <span>Current quote: {selectedQuote && quoteFresh ? rupees(selectedQuote.price) : 'Not fresh / unavailable'} · refreshed about every 60 seconds</span>
+        </div>
+        <div className="auto-level-fields">
+          <label>BUY / SELL ENTRY TRIGGER (₹)<input type="text" value={entry ? rupees(Number(entry)) : 'Waiting for fresh quote'} readOnly /></label>
+          <label>STOP-LOSS · exit price (₹)<input type="text" value={stop ? rupees(Number(stop)) : 'Unavailable'} readOnly /></label>
+        </div>
         <div className="intraday-results">
           <div><small>Slot allocation cap</small><strong>{rupees(plan.allocation)}</strong></div>
           <div><small>Risk allowance</small><strong>{rupees(plan.riskBudget)}</strong></div>
           <div><small>Maximum quantity</small><strong>{plan.valid ? plan.shares : '—'} shares</strong></div>
           <div><small>Estimated position value</small><strong>{plan.valid ? rupees(plan.shares * plan.e) : '—'}</strong></div>
           <div><small>Estimated risk before costs</small><strong className="risk-text">{plan.valid ? rupees(plan.risk) : '—'}</strong></div>
-          <div><small>SELL / BOOK PROFIT · Target 1 (1.5R)</small><strong className="reward-text">{plan.valid ? rupees(plan.target1) : '—'}</strong></div>
-          <div><small>SELL / BOOK PROFIT · Target 2 (2R)</small><strong className="reward-text">{plan.valid ? rupees(plan.target2) : '—'}</strong></div>
+          <div><small>SELL PRICE · Target 1 (1.5R)</small><strong className="reward-text">{plan.valid ? rupees(plan.target1) : '—'}</strong></div>
+          <div><small>SELL PRICE · Target 2 (2R)</small><strong className="reward-text">{plan.valid ? rupees(plan.target2) : '—'}</strong></div>
+          <div><small>LIVE QUOTE AGE</small><strong>{quoteAge !== null ? quoteAge.toFixed(1)+' min' : 'Unknown'}</strong></div>
         </div>
         {!plan.valid && <p className="intraday-hint">Enter an entry and a valid stop on the correct side of entry to calculate quantity and targets.</p>}
         {plan.valid && plan.shares === 0 && <p className="intraday-warning">No position fits this risk limit. Skip the trade or wait for a tighter, technically valid stop. Never widen the stop just to force a trade.</p>}
