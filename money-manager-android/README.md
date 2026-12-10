@@ -1,10 +1,27 @@
 # InvestIQ Money Manager (Android)
 
-Free-forever, local-first Android expense tracker. No subscription, ads, analytics, cloud account, paid API or AI API. SMS processing and categorisation run on-device; transactions stay in Room local storage. SMS permission is optional and requested only after the user taps Enable. OTP/verification messages are ignored. Includes transaction parsing, duplicate protection, categories, income/expense totals and offline spending insights.
+Android companion app for the InvestIQ personal finance workspace.
 
-Open this folder in Android Studio (Hedgehog+), sync Gradle and run on an Android phone. SMS permissions are restricted by Google Play policy; this personal-use MVP is intended for local testing/sideloading. Bank SMS formats vary, so review categories. SMS alerts are not bank statements. Never collect another person's messages without informed consent.
+## What it does
+- Requests SMS access only after you tap **Enable transaction SMS**.
+- Processes incoming transaction alerts on-device and ignores OTP / verification messages.
+- Extracts only amount, merchant, category, debit/credit direction and timestamp.
+- Keeps the full SMS text out of the database and never uploads message bodies, OTPs or contacts.
+- Stores parsed transactions locally in Room, with duplicate detection.
+- Lets you sign in with the same InvestIQ email and password used on the website.
+- Syncs extracted transaction fields to your private InvestIQ account in Supabase. New eligible alerts sync automatically when connected; **Sync now** can retry local records.
+- The website's Money Management module and Home overview show synced SMS transactions alongside manually entered records.
 
+## Setup on your Android phone
+1. Install the debug APK from the latest successful **Android Money Manager Build** workflow artifact.
+2. Open InvestIQ Money.
+3. Sign in using the same account as https://johnpaulscaria.github.io/InvestIQ/.
+4. Tap **Enable transaction SMS** and allow the permission.
+5. Keep the app connected to your account. New eligible transaction alerts are parsed locally and synced automatically.
+6. Open the InvestIQ website and sign in to see the synced transactions.
 
-## Build and download
+## Build locally
+Open this folder in Android Studio, sync Gradle and run on an Android phone. The project uses Android SDK 35 and Java 17.
 
-GitHub Actions builds a debug APK on changes to this folder. The APK is attached as a workflow artifact. A version tag named `money-manager-vX.Y.Z` triggers a GitHub Release with the APK attached. Debug builds are for testing, not a production-signed distribution.
+## Distribution and limitations
+The workflow creates a **debug APK for personal testing / sideloading**, not a production-signed Play Store release. Google Play restricts SMS permissions and requires the app to qualify under its permitted use cases and pass review. Bank alert formats vary; parsing can misclassify or miss alerts, so reconcile records against your bank statement. SMS alerts are not bank statements. This app does not connect to bank accounts or brokers and does not initiate payments.
