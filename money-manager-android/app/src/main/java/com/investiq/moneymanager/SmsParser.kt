@@ -10,7 +10,7 @@ object SmsParser {
  private fun identifyBank(body:String,sender:String):String? {
    val source = (sender + " " + body).lowercase()
    val sib = source.contains("south indian bank") || Regex("\\b(sibl|sibank|sib)\\b").containsMatchIn(source)
-   val federal = source.contains("federal bank") || Regex("\\b(fdrl|fbl|federal)\\b").containsMatchIn(source)
+   val federal = source.contains("federal bank") || Regex("\\b(fdrl|fdrlbnk|fdrlbank|fbl|federal)\\b").containsMatchIn(source)
    return when { sib && !federal -> "SIB"; federal && !sib -> "FEDERAL"; else -> null }
  }
  fun parse(body:String,time:Long,sender:String=""):Parsed? {
