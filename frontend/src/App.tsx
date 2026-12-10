@@ -44,7 +44,7 @@ export default function App() {
   const [holdingForm, setHoldingForm] = useState<HoldingForm>(emptyHolding);
   const [watchSymbol, setWatchSymbol] = useState('');
   const [watchExchange, setWatchExchange] = useState<'NSE' | 'BSE'>('NSE');
-  const [activeModule, setActiveModule] = useState<'home' | 'investments' | 'money'>('home');
+  const [activeModule, setActiveModule] = useState<'home' | 'investments' | 'money'>('money');
   const [smsSummary, setSmsSummary] = useState({ income: 0, expenses: 0 });
 
   useEffect(() => {
@@ -177,20 +177,20 @@ export default function App() {
     setWatchlist(current => current.filter(item => item.id !== id));
   }
 
-  if (!authReady) return <main className="loading-screen"><div className="logo">Invest<span>IQ</span></div><p>Preparing your investment desk…</p></main>;
+  if (!authReady) return <main className="loading-screen"><div className="logo">Understand<span>Money</span></div><p>Preparing UnderstandMoney…</p></main>;
 
   if (!isSupabaseConfigured) return (
     <main className="auth-shell"><div className="auth-card">
-      <div className="logo">Invest<span>IQ</span></div><div className="icon-orb"><ShieldCheck size={24}/></div>
-      <h1>Secure setup needed</h1><p className="muted">InvestIQ's database is ready. The website still needs its two public connection settings before sign-in can work.</p>
-      <div className="setup-note"><strong>Deployment settings</strong><p>Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to your hosting provider using the values from the InvestIQ Supabase project. Never add a secret or service-role key here.</p></div>
+      <div className="logo">Understand<span>Money</span></div><div className="icon-orb"><ShieldCheck size={24}/></div>
+      <h1>Secure setup needed</h1><p className="muted">UnderstandMoney's database is ready. The website still needs its two public connection settings before sign-in can work.</p>
+      <div className="setup-note"><strong>Deployment settings</strong><p>Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to your hosting provider using the values from the UnderstandMoney Supabase project. Never add a secret or service-role key here.</p></div>
     </div></main>
   );
 
   if (!user) return (
     <main className="auth-shell"><div className="auth-card">
-      <div className="auth-brand"><div className="logo">Invest<span>IQ</span></div><span className="private-tag"><ShieldCheck size={13}/> Private by account</span></div>
-      <div className="icon-orb"><Wallet size={24}/></div><p className="eyebrow">INDIA · PERSONAL INVESTMENT WORKSPACE</p>
+      <div className="auth-brand"><div className="logo">Understand<span>Money</span></div><span className="private-tag"><ShieldCheck size={13}/> Private by account</span></div>
+      <div className="icon-orb"><Wallet size={24}/></div><p className="eyebrow">INDIA · PERSONAL FINANCE WORKSPACE</p>
       <h1>{authMode === 'signin' ? 'Welcome back.' : 'Create your account.'}</h1>
       <p className="muted">Your portfolio is private. Sign in to access your holdings, watchlist and investment tracking.</p>
       <div className="auth-tabs">
@@ -211,11 +211,11 @@ export default function App() {
 
   return (
     <main className="dashboard">
-      <header className="topbar"><div><div className="logo">Invest<span>IQ</span></div><small>INDIA · PERSONAL INVESTMENT DESK</small></div><div className="user-menu"><span>{user.email}</span><button className="secondary" onClick={signOut}><LogOut size={15}/> Sign out</button></div></header>
+      <header className="topbar"><div><div className="logo">Understand<span>Money</span></div><small>INDIA · PERSONAL FINANCE & INVESTMENT</small></div><div className="user-menu"><span>{user.email}</span><button className="secondary" onClick={signOut}><LogOut size={15}/> Sign out</button></div></header>
       <nav className="module-nav">
-        <button className={activeModule === 'home' ? 'active' : ''} onClick={() => setActiveModule('home')}><Home size={15}/> Home overview</button>
-        <button className={activeModule === 'investments' ? 'active' : ''} onClick={() => setActiveModule('investments')}><BarChart3 size={15}/> Investment &amp; Market Analysis</button>
         <button className={activeModule === 'money' ? 'active' : ''} onClick={() => setActiveModule('money')}><WalletCards size={15}/> Money Management</button>
+        <button className={activeModule === 'home' ? 'active' : ''} onClick={() => setActiveModule('home')}><Home size={15}/> Home overview</button>
+        <button className={activeModule === 'investments' ? 'active' : ''} onClick={() => setActiveModule('investments')}><BarChart3 size={15}/> Investments</button>
       </nav>
       {activeModule === 'home' && <section className="module-home">
         <p className="eyebrow">YOUR FINANCIAL COMMAND CENTRE</p><h1>Overview</h1><p className="muted">A single home view across your separate financial workspaces. Open a module to manage its details.</p>
@@ -263,7 +263,7 @@ export default function App() {
         <form className="watch-form" onSubmit={addWatchItem}><input aria-label="Watchlist symbol" value={watchSymbol} onChange={e => setWatchSymbol(e.target.value)} placeholder="Add NSE/BSE symbol" required/><select aria-label="Watchlist exchange" value={watchExchange} onChange={e => setWatchExchange(e.target.value as 'NSE'|'BSE')}><option>NSE</option><option>BSE</option></select><button className="primary"><Plus size={15}/> Add</button></form>
         <div className="watch-items">{watchlist.map(item => <div className="watch-item" key={item.id}><span><strong>{item.symbol}</strong><small>{item.exchange}</small></span><button className="icon-button danger" aria-label={'Remove ' + item.symbol} onClick={() => deleteWatchItem(item.id)}><Trash2 size={14}/></button></div>)}{watchlist.length === 0 && <p className="muted">Your watchlist is empty.</p>}</div>
       </section>
-      <footer>InvestIQ · Educational tracking tool, not investment advice · No live market data or broker trading is connected.</footer>
+      <footer>UnderstandMoney · Educational tracking tool, not investment advice · No live market data or broker trading is connected.</footer>
       </>}
       {activeModule === 'money' && <MoneyManagement userId={user.id}/>}
 
