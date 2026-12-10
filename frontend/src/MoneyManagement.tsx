@@ -45,15 +45,20 @@ export default function MoneyManagement({ userId }: { userId: string }) {
       if (cancelled) return;
       setSmsTransactions(txResult.error ? [] : (txResult.data ?? []) as SmsTransaction[]);
       let accounts = accountResult.error ? [] : (accountResult.data ?? []) as BankAccount[];
-      if (!accountResult.error && accounts.length === 0) {
-        const seed = [
+      if (!accountResult.error) {
+        const defaults = [
           { user_id: userId, bank_code: 'FEDERAL', bank_name: 'Federal Bank', opening_balance: 35801.95 },
           { user_id: userId, bank_code: 'SIB', bank_name: 'South Indian Bank', opening_balance: 15343.30 }
         ];
-        const saved = await supabase.from('money_bank_accounts').upsert(seed, { onConflict: 'user_id,bank_code' });
-        if (!saved.error) {
-          const refreshed = await supabase.from('money_bank_accounts').select('bank_code,bank_name,opening_balance,opening_balance_date').eq('user_id', userId);
-          accounts = (refreshed.data ?? []) as BankAccount[];
+        const existingCodes = new Set(accounts.map(account => account.bank_code));
+        const missingAccounts = defaults.filter(account => !existingCodes.has(account.bank_code as BankCode));
+        if (missingAccounts.length) {
+          // Seed only missing accounts; never overwrite a balance the user has already saved.
+          const saved = await supabase.from('money_bank_accounts').upsert(missingAccounts, { onConflict: 'user_id,bank_code' });
+          if (!saved.error) {
+            const refreshed = await supabase.from('money_bank_accounts').select('bank_code,bank_name,opening_balance,opening_balance_date').eq('user_id', userId);
+            accounts = (refreshed.data ?? []) as BankAccount[];
+          }
         }
       }
       if (!cancelled) { setBankAccounts(accounts); setSmsLoading(false); }
