@@ -4,9 +4,14 @@ on:
     paths:
       - 'money-manager-android/**'
       - '.github/workflows/android-money-manager.yml'
+    tags:
+      - 'money-manager-v*'
   pull_request:
     paths:
       - 'money-manager-android/**'
+  workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -19,9 +24,25 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
       - name: Build debug APK
         run: gradle assembleDebug
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: investiq-money-manager-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/money-manager-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: InvestIQ Money Manager ${{ github.ref_name }}
+          generate_release_notes: true
+          files: app/build/outputs/apk/debug/app-debug.apk
