@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import type { FormEvent } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Plus, Trash2, Wallet, PiggyBank, Target, ReceiptText } from 'lucide-react';
 
 type Transaction = { id: string; title: string; amount: number; type: 'income' | 'expense'; category: string; date: string };
@@ -26,7 +27,7 @@ export default function MoneyManagement({ userId }: { userId: string }) {
   useEffect(() => { localStorage.setItem(keyFor(userId), JSON.stringify(data)); }, [data, userId]);
   const summary = useMemo(() => getMoneySummary(userId), [data, userId]);
   const spentByCategory = (cat: string) => data.transactions.filter(t => t.type === 'expense' && t.category === cat).reduce((s,t) => s+t.amount, 0);
-  function addTransaction(e: React.FormEvent) {
+  function addTransaction(e: FormEvent) {
     e.preventDefault(); const n = Number(amount);
     if (!title.trim() || !Number.isFinite(n) || n <= 0) return;
     setData(d => ({ ...d, transactions: [{ id: crypto.randomUUID(), title: title.trim(), amount: n, type, category, date: new Date().toISOString().slice(0,10) }, ...d.transactions] }));
