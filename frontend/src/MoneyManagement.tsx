@@ -41,11 +41,12 @@ export default function MoneyManagement({ userId }: { userId: string }) {
     return () => { cancelled = true; };
   }, [userId]);
   const summary = useMemo(() => {
-    const local = getMoneySummary(userId);
+    const localIncome = data.transactions.filter(x => x.type === 'income').reduce((s,x) => s + x.amount, 0);
+    const localExpenses = data.transactions.filter(x => x.type === 'expense').reduce((s,x) => s + x.amount, 0);
     const smsIncome = smsTransactions.filter(x => x.direction === 'INCOME').reduce((s,x) => s + Number(x.amount), 0);
     const smsExpenses = smsTransactions.filter(x => x.direction === 'EXPENSE').reduce((s,x) => s + Number(x.amount), 0);
-    return { income: local.income + smsIncome, expenses: local.expenses + smsExpenses,
-      balance: local.balance + smsIncome - smsExpenses, transactions: local.transactions + smsTransactions.length };
+    return { income: localIncome + smsIncome, expenses: localExpenses + smsExpenses,
+      balance: localIncome - localExpenses + smsIncome - smsExpenses, transactions: data.transactions.length + smsTransactions.length };
   }, [data, smsTransactions, userId]);
   const spentByCategory = (cat: string) => data.transactions.filter(t => t.type === 'expense' && t.category === cat).reduce((s,t) => s+t.amount, 0);
   function addTransaction(e: FormEvent) {
