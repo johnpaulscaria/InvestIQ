@@ -62,7 +62,7 @@ object SupabaseSync {
 
     private suspend fun validAccessToken(context: Context): String {
         val p = prefs(context)
-        val token = p.getString("access_token", null) ?: error("Sign in to InvestIQ first.")
+        val token = p.getString("access_token", null) ?: error("Sign in to UnderstandMoney first.")
         return if (p.getLong("expires_at", 0L) < System.currentTimeMillis() + 60000L) refresh(context) else token
     }
 
